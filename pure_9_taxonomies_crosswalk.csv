@@ -1,0 +1,21 @@
+code,canonical_topic_name,barb_19_topic,bafta_cap_14_topic,climate_lens_tier,yale_six_americas_segment,more_in_common_uk_segment,potential_energy_frame,bit_lexicon_recommendation,planetary_boundary
+T01,Electricity & Clean Energy Systems,Electricity/Energy Systems,Electricity / Energy systems,Tier 1-4,Concerned/Alarmed,Progressive Activists,Money/Autonomy,GREEN_USE_FREELY,Climate Change
+T02,Buildings Retrofit & Home Energy,Buildings,Buildings,Tier 1-4,Concerned/Cautious,Civic Pragmatists,Money/Health,GREEN_USE_FREELY,Climate Change
+T03,Transport & Sustainable Mobility,Transport,Transport,Tier 1-4,Concerned/Cautious,Civic Pragmatists,Money/Autonomy,GREEN_USE_FREELY,Climate Change
+T04,Food Systems Diet & Waste,Food/Agriculture/Land Use,Food / Agriculture / Land use,Tier 1-4,Concerned/Cautious,Civic Pragmatists,Health/Joy,GREEN_USE_FREELY,Climate Change & Land-System
+T05,Regenerative Farming & Soil,Food/Agriculture/Land Use,Food / Agriculture / Land use,Tier 1-4,Concerned,Rooted Patriots,Love/Family,AMBER_GROUND_WITH_PROOF,Land-System & Biogeochemical
+T06,Biodiversity Wildlife & Nature,Biodiversity/Nature Loss,Nature / Biodiversity,Tier 1-4,Alarmed/Concerned,Progressive Activists,Love/Protection,GREEN_USE_FREELY,Biosphere Integrity
+T07,Connection & Access to Nature,Connection to Natural World,CAP 2.0: Connection to Natural World,Tier 1-2,All Audiences,Rooted Patriots,Love/Health,GREEN_USE_FREELY,Biosphere Integrity
+T08,Waste Management & Recycling,Waste management/Reduced consumption,Waste management / Reduced consumption,Tier 1-2,All Audiences,All Segments,Thrift/Money,GREEN_USE_FREELY,Novel Entities
+T09,Consumer Behaviour & Purchases,Consumer behaviour and purchases,Consumer behaviour and purchases,Tier 1-2,Concerned/Cautious,Civic Pragmatists,Thrift/Money,GREEN_USE_FREELY,Novel Entities
+T10,Air Water & Chemical Pollution,Pollution,CAP 2.0: Pollution,Tier 1-3,All Audiences,Rooted Patriots,Health/Protection,GREEN_USE_FREELY,Novel Entities & Aerosols
+T11,Fossil Fuels & Extractive Industry,Industry,Industry,Tier 3-4,Alarmed,Progressive Activists,Power/Autonomy,AMBER_GROUND_WITH_PROOF,Climate Change
+T12,Finance Green Jobs & Economy,Finance/Investment/Economy/Jobs,Finance investment economy jobs,Tier 1-3,Concerned,Civic Pragmatists,Money/Fairness,AMBER_GROUND_WITH_PROOF,Systemic Economic Driver
+T13,Clean Tech & Green Innovation,Technology,Technology,Tier 1-3,Concerned/Cautious,Rooted Patriots,Power/Autonomy,AMBER_GROUND_WITH_PROOF,Systemic Enabler
+T14,Climate Science & Systems,Science of Climate Change,CAP 2.0: Science of Climate Change,Tier 1-4,Alarmed/Concerned,Progressive Activists,Health/Protection,AMBER_GROUND_WITH_PROOF,All 9 Planetary Boundaries
+T15,Extreme Weather & Impacts,Extreme weather and impact,Extreme weather and adaptation,Tier 1-4,All Audiences,All Segments,Protection/Health,GREEN_USE_FREELY,Climate Change
+T16,Climate Adaptation & Resilience,Adaptations to changes,Extreme weather and adaptation,Tier 1-4,Concerned/Cautious,Civic Pragmatists,Protection/Autonomy,GREEN_USE_FREELY,Climate Change
+T17,Health Well-being & Eco-Anxiety,Health and wellbeing,Health and wellbeing,Tier 1-3,Concerned/Cautious,Civic Pragmatists,Health/Wellbeing,GREEN_USE_FREELY,Climate Change & Aerosols
+T18,Policy Law & Civic Action,Policy/Civic participation,Policy / Civic participation,Tier 3-4,Alarmed,Progressive Activists,Power/Fairness,AMBER_GROUND_WITH_PROOF,Systemic Governance
+T19,Climate Justice & Equity,Climate Justice and Inequality,CAP 2.0: Climate Justice and Inequality,Tier 3-4,Alarmed,Progressive Activists,Love/Fairness,RED_AVOID_UNEXPLAINED,Global & Intergenerational Justice
+T20,High-Carbon Excess Critique,Unsustainable behaviours,Other,Tier 3-4,Alarmed/Concerned,Progressive Activists,Fairness/Autonomy,GREEN_USE_FREELY,Cultural Norming

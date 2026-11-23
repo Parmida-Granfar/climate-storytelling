@@ -1,0 +1,54 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Packaging & test caches
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables & secrets (NEVER commit API keys)
+.env
+.env.*
+!.env.example
+
+# Scratch & local experiment scripts
+scratch/
+
+# Generated analysis outputs & temporary downloaded media
+youtube_label_result.json
+youtube_label_report.html
+yt_downloads/
+*.mp4
+*.webm
+*.mkv
+*.m4a
+*.mp3
+*.vtt
+*.srt
+*.part
+*.ytdl
+
+# macOS / Windows / Linux OS artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+
+# Editor / IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

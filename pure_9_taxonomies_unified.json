@@ -1,0 +1,89 @@
+{
+  "taxonomy_id": "U9CT",
+  "name": "Pure 9-Taxonomy Unified Climate Media Taxonomy",
+  "version": "1.0.0",
+  "description": "A clean, strict harmonisation derived exclusively and solely from the 9 core climate, media, and audience taxonomies.",
+  "core_9_taxonomies": [
+    { "id": "1_BARB", "name": "BARB / TRP AdvantEdge Broadcast TV Taxonomy (2026)", "scope": "19 Broadcast Topics & Dialogue Integration Levels" },
+    { "id": "2_BAFTA_CAP", "name": "BAFTA albert Climate Content Action Plan (CAP 2023-2026)", "scope": "14 Climate Categories & Subtitle Share Metrics" },
+    { "id": "3_CLIMATE_LENS", "name": "USC Norman Lear Center Climate Lens™", "scope": "4 Integration Tiers (Placement, Mentions, World, Characters)" },
+    { "id": "4_IMMEDIATE_CMS", "name": "Immediate Media / Elvis CMS Taxonomy", "scope": "Publishing Content Types & Tag Types 1 and 2" },
+    { "id": "5_YALE_SIX_AMERICAS", "name": "Yale Program on Climate Change Communication", "scope": "6 Global Psychographic Segments (Alarmed to Dismissive)" },
+    { "id": "6_MORE_IN_COMMON", "name": "More in Common UK Public Segmentation (2020-2026)", "scope": "UK Audience Segments (Progressive Activists to Dissenting Disruptors)" },
+    { "id": "7_POTENTIAL_ENERGY", "name": "Potential Energy Coalition Storytelling Frames", "scope": "4 Human Value Frames (Love/Family, Health, Money, Autonomy/Security)" },
+    { "id": "8_BIT_EAST", "name": "Behavioral Insights Team (BIT) EAST Principles & Lexicon", "scope": "Nudge Levers & Green/Amber/Red Controlled Vocabularies" },
+    { "id": "9_PLANETARY_BOUNDARIES", "name": "Planetary Boundaries Framework (Stockholm Resilience Centre)", "scope": "9 Ecological Planetary Limits" }
+  ],
+  "structural_planes": [
+    {
+      "plane": "Plane_A_Container_And_Format",
+      "sources": ["Immediate Media CMS", "BAFTA albert CAP"],
+      "elements": {
+        "media_verticals": ["Scripted_Screen", "Unscripted_Screen", "News_Current_Affairs", "Publishing_Print_Digital", "Audio_Podcast", "Commercial_Advertising", "Sports_Live_Event"],
+        "publishing_content_types": ["Story_Article", "Recipe", "Meal_Plan", "Plant_Record", "Product_Review", "Entertainment_Review", "Broadcast_Listing", "Collection_Feature", "Quiz_Puzzle", "Glossary_Item", "Live_Blog", "User_Generated_Content"],
+        "cms_tag_types": [
+          { "type": "Tag_Type_1", "description": "Intentional climate-focused primary editorial subject" },
+          { "type": "Tag_Type_2", "description": "Sustainable contributions within wider non-climate content" }
+        ]
+      }
+    },
+    {
+      "plane": "Plane_B_Content_Depth_And_Topics",
+      "sources": ["BARB / TRP AdvantEdge", "BAFTA albert CAP", "USC Climate Lens™", "Planetary Boundaries"],
+      "elements": {
+        "integration_depth_tiers": [
+          { "code": "D0", "climate_lens": "Tier 0: Absent", "barb": "No, there are no verbal references", "description": "Zero climate acknowledgement" },
+          { "code": "D1", "climate_lens": "Tier 1: Climate Placement", "barb": "Ambient Visual", "description": "Visual set dressing, background props or silent eco-habits" },
+          { "code": "D2", "climate_lens": "Tier 2: Climate Mentions", "barb": "Yes, mentioned in passing", "description": "Passing dialogue line or embedded practical nudge" },
+          { "code": "D3", "climate_lens": "Tier 3: Climate World", "barb": "Yes, sub-plot, secondary storyline or short item", "description": "Story world visibly shaped by climate or dedicated subplot" },
+          { "code": "D4", "climate_lens": "Tier 4: Climate Characters", "barb": "Yes, main editorial focus or theme", "description": "Primary editorial focus or main protagonist conflict" }
+        ],
+        "canonical_topics": [
+          { "code": "T01", "name": "Electricity & Clean Energy Systems", "barb_19": "Electricity/Energy Systems", "bafta_cap_14": "Electricity / Energy systems", "planetary_boundary": "Climate Change" },
+          { "code": "T02", "name": "Buildings, Retrofit & Home Energy", "barb_19": "Buildings", "bafta_cap_14": "Buildings", "planetary_boundary": "Climate Change" },
+          { "code": "T03", "name": "Transport & Sustainable Mobility", "barb_19": "Transport", "bafta_cap_14": "Transport", "planetary_boundary": "Climate Change" },
+          { "code": "T04", "name": "Food Systems, Diet & Waste", "barb_19": "Food/Agriculture/Land Use", "bafta_cap_14": "Food / Agriculture / Land use", "planetary_boundary": "Climate Change & Land-System Change" },
+          { "code": "T05", "name": "Regenerative Farming & Soil Stewardship", "barb_19": "Food/Agriculture/Land Use", "bafta_cap_14": "Food / Agriculture / Land use", "planetary_boundary": "Land-System & Biogeochemical Flows" },
+          { "code": "T06", "name": "Biodiversity, Wildlife & Nature Loss", "barb_19": "Biodiversity/Nature Loss", "bafta_cap_14": "Nature / Biodiversity", "planetary_boundary": "Biosphere Integrity & Ocean Acidification" },
+          { "code": "T07", "name": "Connection & Access to Nature", "barb_19": "Connection to Natural World", "bafta_cap_14": "CAP 2.0: Connection to Natural World", "planetary_boundary": "Biosphere Integrity" },
+          { "code": "T08", "name": "Waste Management & Circular Resources", "barb_19": "Waste management/Reduced consumption", "bafta_cap_14": "Waste management / Reduced consumption", "planetary_boundary": "Novel Entities" },
+          { "code": "T09", "name": "Consumer Behaviour & Ethical Purchases", "barb_19": "Consumer behaviour and purchases", "bafta_cap_14": "Consumer behaviour and purchases", "planetary_boundary": "Novel Entities" },
+          { "code": "T10", "name": "Air, Water & Chemical Pollution", "barb_19": "Pollution", "bafta_cap_14": "CAP 2.0: Pollution", "planetary_boundary": "Novel Entities, Freshwater Change & Aerosols" },
+          { "code": "T11", "name": "Fossil Fuels & Extractive Industries", "barb_19": "Industry", "bafta_cap_14": "Industry", "planetary_boundary": "Climate Change & Ocean Acidification" },
+          { "code": "T12", "name": "Finance, Green Jobs & Economy", "barb_19": "Finance/Investment/Economy/Jobs", "bafta_cap_14": "Finance, investment, economy, jobs", "planetary_boundary": "Systemic Economic Driver" },
+          { "code": "T13", "name": "Clean Tech & Green Innovation", "barb_19": "Technology", "bafta_cap_14": "Technology", "planetary_boundary": "Systemic Enabler" },
+          { "code": "T14", "name": "Climate Science & Planetary Systems", "barb_19": "Science of Climate Change", "bafta_cap_14": "CAP 2.0: Science of Climate Change", "planetary_boundary": "All 9 Planetary Boundaries" },
+          { "code": "T15", "name": "Extreme Weather & Physical Impacts", "barb_19": "Extreme weather and impact", "bafta_cap_14": "Extreme weather and adaptation", "planetary_boundary": "Climate Change & Freshwater Change" },
+          { "code": "T16", "name": "Climate Adaptation & Resilience", "barb_19": "Adaptations to changes", "bafta_cap_14": "Extreme weather and adaptation", "planetary_boundary": "Climate Change & Freshwater Change" },
+          { "code": "T17", "name": "Health, Well-being & Eco-Anxiety", "barb_19": "Health and wellbeing", "bafta_cap_14": "Health and wellbeing", "planetary_boundary": "Climate Change & Aerosols" },
+          { "code": "T18", "name": "Policy, Law & Civic Action", "barb_19": "Policy/Civic participation", "bafta_cap_14": "Policy / Civic participation", "planetary_boundary": "Systemic Governance" },
+          { "code": "T19", "name": "Climate Justice & Equity", "barb_19": "Climate Justice and Inequality", "bafta_cap_14": "CAP 2.0: Climate Justice and Inequality", "planetary_boundary": "Global & Intergenerational Justice" },
+          { "code": "T20", "name": "High-Carbon Excess & Misinformation Critique", "barb_19": "Unsustainable behaviours", "bafta_cap_14": "Other", "planetary_boundary": "Cultural & Informational Norming" }
+        ]
+      }
+    },
+    {
+      "plane": "Plane_C_Audience_Framing_And_Nudges",
+      "sources": ["Yale Six Americas", "More in Common UK", "Potential Energy", "Behavioral Insights Team (BIT)"],
+      "elements": {
+        "value_frames": [
+          { "code": "F1_Love_Protection", "potential_energy": "Love: Protecting family, children, local wildlife & cherished places" },
+          { "code": "F2_Health_Wellbeing", "potential_energy": "Health: Clean air, heat safety & nourishing food" },
+          { "code": "F3_Money_Thrift", "potential_energy": "Money: Lower household bills, zero-waste thrift & fairness" },
+          { "code": "F4_Power_Autonomy", "potential_energy": "Power: Homegrown energy independence & self-reliance" }
+        ],
+        "audience_segments": [
+          { "tier": "A1_Vanguard", "yale": "Alarmed (33%)", "more_in_common_uk": "Progressive Activists (12%)" },
+          { "tier": "A2_Pragmatic", "yale": "Concerned (25%)", "more_in_common_uk": "Incrementalist Left (21%), Established Liberals (9%)" },
+          { "tier": "A3_Persuadable", "yale": "Cautious (17%)", "more_in_common_uk": "Rooted Patriots (20%), Traditional Conservatives (8%)" },
+          { "tier": "A4_Sceptical", "yale": "Disengaged (5%), Doubtful (10%), Dismissive (9%)", "more_in_common_uk": "Sceptical Scrollers (10%), Dissenting Disruptors (20%)" }
+        ],
+        "bit_lexicon": {
+          "GREEN_USE_FREELY": ["locally sourced", "protecting nature", "reducing food waste", "renewable energy", "energy-saving", "reusable"],
+          "AMBER_GROUND_WITH_PROOF": ["sustainable", "sustainability", "eco-friendly", "green", "plant-based", "carbon footprint"],
+          "RED_AVOID_UNEXPLAINED": ["circular economy", "carbon offsetting", "net zero", "eco-conscious"]
+        }
+      }
+    }
+  ]
+}

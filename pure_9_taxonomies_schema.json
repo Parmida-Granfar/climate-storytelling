@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://climatechallange.local/schemas/pure-9-taxonomies.schema.json",
+  "title": "Pure 9-Taxonomy Content Tagging Record",
+  "description": "Validation schema strictly based on the 9 core climate, media, and audience taxonomies.",
+  "type": "object",
+  "required": [
+    "content_id",
+    "title",
+    "plane_a_container_and_format",
+    "plane_b_content_depth_and_topics"
+  ],
+  "properties": {
+    "content_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "plane_a_container_and_format": {
+      "type": "object",
+      "required": ["media_vertical", "content_type", "cms_tag_type"],
+      "properties": {
+        "media_vertical": {
+          "type": "string",
+          "enum": ["Scripted_Screen", "Unscripted_Screen", "News_Current_Affairs", "Publishing_Print_Digital", "Audio_Podcast", "Commercial_Advertising", "Sports_Live_Event"]
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "cms_tag_type": {
+          "type": "string",
+          "enum": ["Tag_Type_1", "Tag_Type_2"]
+        }
+      }
+    },
+    "plane_b_content_depth_and_topics": {
+      "type": "object",
+      "required": ["integration_depth_tier", "primary_canonical_topic"],
+      "properties": {
+        "integration_depth_tier": {
+          "type": "string",
+          "enum": ["D0", "D1", "D2", "D3", "D4"]
+        },
+        "primary_canonical_topic": {
+          "type": "string",
+          "enum": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20"]
+        },
+        "secondary_canonical_topics": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "plane_c_audience_framing_and_nudges": {
+      "type": "object",
+      "properties": {
+        "value_frame": {
+          "type": "string",
+          "enum": ["F1_Love_Protection", "F2_Health_Wellbeing", "F3_Money_Thrift", "F4_Power_Autonomy"]
+        },
+        "audience_tier": {
+          "type": "string",
+          "enum": ["A1_Vanguard", "A2_Pragmatic", "A3_Persuadable", "A4_Sceptical"]
+        },
+        "bit_lexicon_tier": {
+          "type": "string",
+          "enum": ["GREEN_USE_FREELY", "AMBER_GROUND_WITH_PROOF", "RED_AVOID_UNEXPLAINED"]
+        }
+      }
+    }
+  }
+}

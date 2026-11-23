@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unified Climate Content & Media Sustainability Taxonomy (UCCMST v1.0)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #0f766e;
+      --primary-fg: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-fg: #0f172a;
+      --badge-high-bg: #dcfce7;
+      --badge-high-fg: #166534;
+      --badge-warn-bg: #fef3c7;
+      --badge-warn-fg: #92400e;
+      --badge-red-bg: #fee2e2;
+      --badge-red-fg: #991b1b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #14b8a6;
+        --primary-fg: #042f2e;
+        --secondary: #1e293b;
+        --secondary-fg: #e2e8f0;
+        --badge-high-bg: #064e3b;
+        --badge-high-fg: #a7f3d0;
+        --badge-warn-bg: #78350f;
+        --badge-warn-fg: #fde68a;
+        --badge-red-bg: #7f1d1d;
+        --badge-red-fg: #fecaca;
+      }
+    }
+    body { background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .surface { background: var(--card); border: 1px solid var(--border); }
+    .subsurface { background: var(--bg); border: 1px solid var(--border); }
+    .muted { color: var(--muted); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); }
+    .btn-secondary { background: var(--secondary); color: var(--secondary-fg); }
+  </style>
+</head>
+<body class="p-4 md:p-8 m-0">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <header class="surface rounded-2xl p-6 space-y-4 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase tracking-wider px-3 py-1 rounded-full btn-secondary font-semibold">
+          UCCMST v1.0 · Climate Content — RHU Hackathon (43 Sources)
+        </span>
+        <span class="text-xs font-mono muted">3 Planes · 8 Orthogonal Facets · 20 Topics · 12+ Cross-Walked Frameworks</span>
+      </div>
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">Unified Climate Content &amp; Media Sustainability Taxonomy</h1>
+        <p class="text-sm muted mt-1.5 max-w-4xl">
+          Interactive reference explorer uniting screen frameworks (BAFTA albert CAP, BARB/TRP AdvantEdge, Good Energy Climate Lens™, USC Lear Center, Climate Spring), multi-brand publishing &amp; advertising (Immediate Media Fabric/Elvis, ITV Greenprint), and audience/behavioural science (More in Common, Potential Energy, BIT, Rare, Stockholm Resilience Centre).
+        </p>
+      </div>
+      <nav class="flex flex-wrap gap-2 pt-3 border-t" style="border-color: var(--border)">
+        <button onclick="switchTab('facets')" id="tab-facets" class="px-4 py-2 rounded-lg text-xs font-semibold btn-primary transition">01 · 8-Facet Architecture</button>
+        <button onclick="switchTab('topics')" id="tab-topics" class="px-4 py-2 rounded-lg text-xs font-semibold btn-secondary transition">02 · 20-Topic Master Table</button>
+        <button onclick="switchTab('audience')" id="tab-audience" class="px-4 py-2 rounded-lg text-xs font-semibold btn-secondary transition">03 · Audience &amp; Lexicon Guide</button>
+        <button onclick="switchTab('tagger')" id="tab-tagger" class="px-4 py-2 rounded-lg text-xs font-semibold btn-secondary transition">04 · Interactive Content Tagger (CSV / Table)</button>
+      </nav>
+    </header>
+
+    <!-- TAB 1 -->
+    <section id="panel-facets" class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="surface rounded-xl p-5 space-y-2">
+          <div class="text-xs font-mono uppercase muted">Plane A · Context &amp; Integrity</div>
+          <div class="font-bold text-base">Container, Provenance &amp; Footprint</div>
+          <p class="text-xs muted leading-relaxed">Separates media format &amp; distribution channel from subject matter (Immediate Principle #1) and pairs content claims with verification provenance (BARB Field 3) and off-screen production standards (BAFTA albert).</p>
+        </div>
+        <div class="surface rounded-xl p-5 space-y-2">
+          <div class="text-xs font-mono uppercase muted">Plane B · Objective Audit Core</div>
+          <div class="font-bold text-base">Integration Depth &amp; 20 Weighted Topics</div>
+          <p class="text-xs muted leading-relaxed">High-reliability currency &amp; CMS layer: 6-level depth gradient (D-1 to D4), 5 structural checks (Reality Check, Causal Attribution), and 20 canonical topics weighted by real-world carbon/biosphere impact.</p>
+        </div>
+        <div class="surface rounded-xl p-5 space-y-2">
+          <div class="text-xs font-mono uppercase muted">Plane C · Strategy &amp; Brainprint</div>
+          <div class="font-bold text-base">Framing, Segments &amp; Multi-Level Impact</div>
+          <p class="text-xs muted leading-relaxed">Creative &amp; behavioural layer: temporal horizons (H0–H4), hero modes (M0–M4), 5 human value frames, Green/Amber/Red lexicon tiers, UK/US audience segments, and 4-level Brainprint evaluation.</p>
+        </div>
+      </div>
+      <div id="facets-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="panel-topics" class="hidden space-y-4">
+      <div class="surface rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-domain" onchange="renderTopics()" class="subsurface rounded-lg px-3 py-2 text-xs">
+            <option value="ALL">All 6 L1 Domains (20 Topics)</option>
+            <option value="1. Energy, Built Environment & Mobility">1. Energy, Built Environment &amp; Mobility</option>
+            <option value="2. Food, Land & Living Nature">2. Food, Land &amp; Living Nature</option>
+            <option value="3. Circularity, Consumption & Pollution">3. Circularity, Consumption &amp; Pollution</option>
+            <option value="4. Industry, Economy & Tech">4. Industry, Economy &amp; Tech</option>
+            <option value="5. Science, Impacts, Health & Adaptation">5. Science, Impacts, Health &amp; Adaptation</option>
+            <option value="6. Governance, Justice & Norms">6. Governance, Justice &amp; Norms</option>
+          </select>
+          <select id="filter-impact" onchange="renderTopics()" class="subsurface rounded-lg px-3 py-2 text-xs">
+            <option value="ALL">All Carbon/Biosphere Impact Tiers</option>
+            <option value="High Mitigation">High Mitigation (Priority)</option>
+            <option value="Systemic">Systemic / Enabling</option>
+            <option value="Biosphere">Biosphere / Health / Adaptation</option>
+            <option value="Entry Point">Low–Mod Entry Point (Mismatch Watch)</option>
+          </select>
+        </div>
+        <input id="search-topic" oninput="renderTopics()" type="search" placeholder="Search topic, BARB, CAP, prop..." class="subsurface rounded-lg px-3 py-2 text-xs w-full sm:w-72" />
+      </div>
+      <div class="surface rounded-xl overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="btn-secondary border-b" style="border-color: var(--border)">
+              <th class="p-3 font-bold">Code</th>
+              <th class="p-3 font-bold">L1 Domain &amp; L2 Canonical Topic</th>
+              <th class="p-3 font-bold">Impact Tier</th>
+              <th class="p-3 font-bold">BARB / TRP (19)</th>
+              <th class="p-3 font-bold">BAFTA CAP (14)</th>
+              <th class="p-3 font-bold">IPCC / Boundary</th>
+              <th class="p-3 font-bold">On-Screen &amp; Editorial Cues</th>
+            </tr>
+          </thead>
+          <tbody id="topics-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="panel-audience" class="hidden space-y-5">
+      <div class="surface rounded-xl p-5 space-y-4">
+        <h2 class="text-lg font-bold">Cross-Walked Audience Segmentation Matrix</h2>
+        <div id="audience-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+      <div class="surface rounded-xl p-5 space-y-4">
+        <h2 class="text-lg font-bold">Sustainability Language Guide (Comprehension × Sentiment)</h2>
+        <div id="lexicon-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4 -->
+    <section id="panel-tagger" class="hidden space-y-4">
+      <div class="surface rounded-xl p-5 space-y-3">
+        <h2 class="text-lg font-bold">Interactive Content Tagger (Human-Readable Card &amp; CSV Export)</h2>
+        <p class="text-xs muted">Click any real-world case study below or adjust dropdowns to see how a content item maps across BARB AdvantEdge, BAFTA albert CAP, and Immediate Media CMS—with zero JSON required.</p>
+        <div id="preset-buttons" class="flex flex-wrap gap-2 pt-1"></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 surface rounded-xl p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">Content Title</label>
+            <input id="tag-title" oninput="updateSummary()" type="text" class="w-full subsurface rounded-lg px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold mb-1">Media Vertical</label>
+              <select id="tag-vertical" onchange="updateSummary()" class="w-full subsurface rounded-lg px-2.5 py-2">
+                <option value="Scripted Screen">Scripted Screen (TV / Film)</option>
+                <option value="Unscripted Screen">Unscripted Screen (Reality / Lifestyle)</option>
+                <option value="Publishing (Print & Digital)">Publishing (Print &amp; Digital)</option>
+                <option value="News & Current Affairs">News &amp; Current Affairs</option>
+                <option value="Commercial Advertising">Commercial Advertising</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Integration Depth (D-1 to D4)</label>
+              <select id="tag-depth" onchange="updateSummary()" class="w-full subsurface rounded-lg px-2.5 py-2">
+                <option value="D-1">D-1 · Harmful High-Carbon Glamorisation</option>
+                <option value="D0">D0 · Absent / Climate Silencing</option>
+                <option value="D1">D1 · Ambient Visual / Planet Placement</option>
+                <option value="D2">D2 · Incidental Mention / Contributory Nudge</option>
+                <option value="D3">D3 · World Setting / Secondary Subplot</option>
+                <option value="D4">D4 · Plot Engine / Intentional Main Focus</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Temporal Horizon</label>
+              <select id="tag-horizon" onchange="updateSummary()" class="w-full subsurface rounded-lg px-2.5 py-2">
+                <option value="H0 · Historical Past">H0 · Historical Past (Heritage/Lessons)</option>
+                <option value="H1 · Present Justice & Accountability">H1 · Present Justice &amp; Accountability</option>
+                <option value="H2 · Journey & Transition">H2 · Journey &amp; Practical Transition</option>
+                <option value="H3 · Regenerative Near-Future">H3 · Regenerative Near-Future</option>
+                <option value="H4 · Dystopian Warning">H4 · Dystopian Warning</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Primary Human Value Frame</label>
+              <select id="tag-frame" onchange="updateSummary()" class="w-full subsurface rounded-lg px-2.5 py-2">
+                <option value="F1 · Love (Family, Local Nature & Place)">F1 · Love (Family, Local Nature &amp; Place)</option>
+                <option value="F2 · Health & Wellbeing">F2 · Health &amp; Wellbeing</option>
+                <option value="F3 · Money, Thrift & Fairness">F3 · Money, Thrift &amp; Fairness</option>
+                <option value="F4 · Power, Energy Security & Control">F4 · Power, Energy Security &amp; Control</option>
+                <option value="F5 · Joy, Flavour & Hobby Craft">F5 · Joy, Flavour &amp; Hobby Craft</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-bold mb-2">Structural Checks</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center gap-2"><input type="checkbox" id="chk-reality" onchange="updateSummary()" /> Passes Climate Reality Check</label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="chk-attribution" onchange="updateSummary()" /> Explicit Causal Climate Attribution</label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="chk-denorm" onchange="updateSummary()" /> Edits Out High-Carbon Defaults</label>
+              <label class="flex items-center gap-2"><input type="checkbox" id="chk-cta" onchange="updateSummary()" /> Companion CTA / Social Hook</label>
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-bold mb-2">Thematic Topics (T01–T20)</span>
+            <div id="tagger-topics" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs max-h-48 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 surface rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold uppercase tracking-wide muted">Unified Classification Scorecard</h3>
+            <button onclick="downloadCsvRow()" class="px-3 py-1.5 rounded-lg text-xs font-semibold btn-primary">Download as CSV</button>
+          </div>
+          <div id="human-scorecard" class="space-y-3 text-xs"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const FACETS = [
+      { id: "Facet 1 · Plane A", title: "Media & Editorial Container", q: "What kind of content object is this, how is it told, and where is it distributed?", items: ["7 Media Verticals: Scripted Screen, Unscripted Screen, News, Publishing, Audio, Commercial Ads, Sport", "Formats: 7 Scripted Genres, 17 Unscripted Subgenres, 19 Immediate CMS Content Types (Recipe, Story, Plant Record...)", "13 Editorial Approaches (How-To, Explainer, Narrative, Opinion, Review, Historical Timeline...)", "Intervention Intent: Entertainment-First vs. Education/Campaign-First (Rahmani et al. 2025)", "Channels: Owned (Broadcast, VOD, Web, App, Print) vs. 3rd-Party (TikTok/Reels, YouTube, Apple News)"] },
+      { id: "Facet 2 · Plane A", title: "Coding Provenance & Off-Screen Footprint", q: "How was this tag verified, and did physical production walk the talk?", items: ["5 Provenance Tiers: Pre-Prod, Post-Prod, Pre+Post, Automated AI/NLP, Verified Hybrid Audit (BARB/TRP Gold Standard)", "Off-Screen Standards: BAFTA albert Certified, SPARK 2030 Clean Power, ACCELERATE Deep Decarb, Studio Standard, Green Rider, GoodIQ ESG Media Tier"] },
+      { id: "Facet 3 · Plane B", title: "Integration Depth & Boolean Checks", q: "How deeply is sustainability woven in, and does it connect the causal dots?", items: ["D-1: Harmful High-Carbon Glamorisation | D0: Absent / Climate Silencing", "D1: Ambient Visual / Planet & Nature Placement (EVs, solar, heat pumps, wildlife gardens)", "D2: Incidental Mention / Contributory Nudge (BARB Passing Mention / Immediate Tag Type 2)", "D3: World Setting / Secondary Subplot (BARB Subplot)", "D4: Plot Engine / Intentional Focus (BARB Main Focus / Immediate Tag Type 1 +15% KPI)", "5 Booleans: Climate Reality Check, Causal Attribution, Edits Out High-Carbon Defaults, Critiques Excess, Companion CTA"] },
+      { id: "Facet 4 · Plane B", title: "20 Harmonised Topics & Carbon Weight", q: "Which sectoral/planetary system is depicted, and what is its real mitigation impact?", items: ["6 L1 Domains → 20 Canonical L2 Topics (T01–T20)", "Maps 1-to-1 to BARB 19 Topics, BAFTA CAP 14 Topics, albert 5 IPCC Subtitle Groups & 9 Planetary Boundaries", "Tagged with Ivanova/BIT Carbon Impact Tier so low-impact recycling doesn't crowd out Energy, Diet & Transport"] },
+      { id: "Facet 5 · Plane C", title: "Narrative Mechanics & Theory of Change", q: "What time horizon, systemic hero archetype, and media role drive the story?", items: ["5 Horizons: H0 Historical Past (History Extra), H1 Present Justice, H2 Transition, H3 Regenerative Future, H4 Dystopian Warning", "5 Modes: M0 Everyday Host/Practitioner, M1 Revolutionary, M2 Evolutionary, M3 Restorative, M4 Reformative", "7 Media Roles: Agenda Setting, Literacy, Social Norming, Accountability, Counter-Misinfo, Wonder/Efficacy, Campaigning"] },
+      { id: "Facet 6 · Plane C", title: "Value Framing, Behavioural Levers & Lexicon", q: "Why should a human care, what behavioural nudge is used, and is jargon avoided?", items: ["5 Human Value Frames: F1 Love/Nature, F2 Health, F3 Money/Thrift, F4 Power/Security, F5 Joy/Craft", "Tone: Solutions & Pride Led / 70:30 Threat-to-Action vs. Paralysing Alarm", "BIT EAST Levers (Dynamic Norms, How-To Efficacy, Timely Moments) + SRC 9-Slider Equaliser", "Green / Amber / Red Audience Lexicon Tiers (Immediate Media N=1,474)"] },
+      { id: "Facet 7 · Plane C", title: "Cross-Walked Audience Alignment", q: "Which psychographic segment and viewer receptivity stance does this reach?", items: ["A1 Vanguard (Progressive Activists 12% / US Alarmed 33%)", "A2 Mainstream Pragmatic (Incrementalist Left 21% & Established Liberals 9% / US Concerned 25%)", "A3 Persuadable Local & Cost-Pressed Middle (Rooted Patriots 20% & Trad. Conservatives 8% / US Cautious 17%)", "A4 Sceptical & Disruptors (Sceptical Scrollers 10% & Dissenting Disruptors 20%)", "Mapped to Ipsos Pilot Stances: 72% Supportive, 22% Conditional, 6% Unsupportive"] },
+      { id: "Facet 8 · Plane C", title: "Multi-Level Brainprint Impact", q: "How is real-world cultural, behavioural, or policy impact measured?", items: ["7 Methods: Metadata Supply Audit, BARB Reach Currency, System1 Star/Spike/Fluency, Pre/Post Survey, Transported RCT, Implicit Test, Digital Action Trail", "4 Outcome Levels: L1 Individual Minds → L2 Habits (15–20d+ persistence) → L3 Community Norms → L4 Systemic/Policy Structures"] }
+    ];
+
+    const TOPICS = [
+      { code: "T01", name: "Electricity & Clean Energy Systems", domain: "1. Energy, Built Environment & Mobility", barb: "Electricity/Energy Systems", cap: "Electricity / Energy (7.7%)", ipcc: "Energy · Climate", impact: "High Mitigation", grp: "High Mitigation", cues: "Solar panels, wind farms, grid upgrades, smart meters, green tariffs" },
+      { code: "T02", name: "Buildings, Retrofit & Cooking Energy", domain: "1. Energy, Built Environment & Mobility", barb: "Buildings", cap: "Buildings (4.3%)", ipcc: "Energy · Climate", impact: "High Mitigation", grp: "High Mitigation", cues: "Heat pumps, insulation, induction hobs, air fryer/slow cooker over oven, lid-on-pan" },
+      { code: "T03", name: "Transport & Sustainable Mobility", domain: "1. Energy, Built Environment & Mobility", barb: "Transport", cap: "Transport (8.2%)", ipcc: "Travel · Climate", impact: "High Mitigation", grp: "High Mitigation", cues: "EVs, hybrids, rail travel (I Came by Train), cycling, walking, flight reduction" },
+      { code: "T04", name: "Food Systems, Diet & Culinary Waste", domain: "2. Food, Land & Living Nature", barb: "Food/Agriculture/Land Use", cap: "Food, agri, land (15.5%*)", ipcc: "Food · Climate/Land", impact: "High Mitigation", grp: "High Mitigation", cues: "Plant-based meals, seasonal/local produce, no-peel veg, storage/freezing/leftover swaps" },
+      { code: "T05", name: "Regenerative Farming, Soil & Land Use", domain: "2. Food, Land & Living Nature", barb: "Food/Agriculture/Land Use", cap: "Food, agri, land (15.5%*)", ipcc: "Food · Land/N-P", impact: "High Mitigation", grp: "High Mitigation", cues: "Regenerative farming, soil health, peat-free compost, organic pest control" },
+      { code: "T06", name: "Biodiversity, Wildlife & Ecosystem Loss", domain: "2. Food, Land & Living Nature", barb: "Biodiversity/Nature Loss", cap: "Nature / Biodiversity (13.5%)", ipcc: "Environment · Biosphere", impact: "Biosphere Critical", grp: "Biosphere", cues: "Pollinators, UK native species, marine conservation, rewilding, deforestation" },
+      { code: "T07", name: "Human Connection & Access to Nature", domain: "2. Food, Land & Living Nature", barb: "Connection to Natural World", cap: "CAP 2.0 Addition", ipcc: "Environment · Biosphere", impact: "Enabling Cultural", grp: "Systemic", cues: "Make a Metre Matter, wildlife gardens, urban green space, forest schools, birdsong" },
+      { code: "T08", name: "Waste, Repair & Circular Resources", domain: "3. Circularity, Consumption & Pollution", barb: "Waste management/Reduced consumption", cap: "Waste / Consumption (11.6%)", ipcc: "Resources · Novel Entities", impact: "Low–Mod Entry Point", grp: "Entry Point", cues: "Repair, thrift/upcycling, home compost, reusable wraps (no cling-film), recycling" },
+      { code: "T09", name: "Consumer Behaviour & Ethical Purchases", domain: "3. Circularity, Consumption & Pollution", barb: "Consumer behaviour and purchases", cap: "Consumer behaviour (8.3%)", ipcc: "Resources · Novel Entities", impact: "Moderate Entry Point", grp: "Entry Point", cues: "Durable/repairable tools (GW Green Awards), sustainable fashion, local/handmade gifts" },
+      { code: "T10", name: "Air, Water, Soil & Chemical Pollution", domain: "3. Circularity, Consumption & Pollution", barb: "Pollution", cap: "CAP 2.0 Addition", ipcc: "Environment · Water/Air", impact: "Health & Biosphere", grp: "Biosphere", cues: "River/sewage pollution, air quality, microplastics, toxic industrial contamination" },
+      { code: "T11", name: "Extractive Industries & Fossil Fuels", domain: "4. Industry, Economy & Tech", barb: "Industry", cap: "Industry (3.7%)", ipcc: "Energy · Climate", impact: "Systemic High", grp: "Systemic", cues: "Oil/gas drilling, coal mining, pipelines, concrete/steel, corporate greenwashing" },
+      { code: "T12", name: "Finance, Green Jobs & Just Economy", domain: "4. Industry, Economy & Tech", barb: "Finance/Investment/Economy/Jobs", cap: "Finance, economy, jobs (2.7%)", ipcc: "Environment · Economy", impact: "Systemic High", grp: "Systemic", cues: "Green pensions/banking, net-zero jobs, household bill & insurance fairness" },
+      { code: "T13", name: "Green Technology & Innovation", domain: "4. Industry, Economy & Tech", barb: "Technology", cap: "Technology (4.5%)", ipcc: "Energy/Food · Tech", impact: "Enabling Systemic", grp: "Systemic", cues: "Battery storage, clean hydrogen, vertical farming, carbon capture, smart grids" },
+      { code: "T14", name: "Climate Science & Planetary Systems", domain: "5. Science, Impacts, Health & Adaptation", barb: "Science of Climate Change", cap: "CAP 2.0 Addition", ipcc: "Environment · 9 Boundaries", impact: "Foundational Literacy", grp: "Systemic", cues: "Greenhouse effect, tipping points, glaciers, historical climate shifts (Little Ice Age)" },
+      { code: "T15", name: "Extreme Weather & Physical Impacts", domain: "5. Science, Impacts, Health & Adaptation", barb: "Extreme weather and impact", cap: "Extreme weather (6.5%*)", ipcc: "Environment · Climate", impact: "Physical Risk", grp: "Biosphere", cues: "Heatwaves, wildfires, floods, droughts, hurricanes, storm surges, sea-level rise" },
+      { code: "T16", name: "Climate Adaptation & Resilience", domain: "5. Science, Impacts, Health & Adaptation", barb: "Adaptations to changes", cap: "Extreme weather (6.5%*)", ipcc: "Environment · Resilience", impact: "Adaptation Critical", grp: "Biosphere", cues: "Cooling centres, flood defences, drought-resistant gardens, hospital ER preparedness" },
+      { code: "T17", name: "Climate-Linked Health & Wellbeing", domain: "5. Science, Impacts, Health & Adaptation", barb: "Health and wellbeing", cap: "Health & wellbeing (7.6%)", ipcc: "Environment · Health", impact: "Human Wellbeing", grp: "Biosphere", cues: "Heatstroke, asthma, eco-anxiety, mental health from nature, active/plant-rich diets" },
+      { code: "T18", name: "Policy, Law & Civic Participation", domain: "6. Governance, Justice & Norms", barb: "Policy/Civic participation", cap: "Policy / Civic (2.1%)", ipcc: "Environment · Civic", impact: "Systemic High", grp: "Systemic", cues: "Climate legislation, courtroom litigation, citizen assemblies, community clean-ups" },
+      { code: "T19", name: "Climate Justice, Equity & Stewardship", domain: "6. Governance, Justice & Norms", barb: "Climate Justice and Inequality", cap: "CAP 2.0 Addition", ipcc: "Environment · Equity", impact: "Systemic Equity", grp: "Systemic", cues: "Frontline communities, Indigenous stewardship, climate migration, intergenerational care" },
+      { code: "T20", name: "High-Carbon Excess & Misinformation Critique", domain: "6. Governance, Justice & Norms", barb: "Unsustainable behaviours (+ Other)", cap: "Other (3.9%)", ipcc: "Norm Deconstruction", impact: "Norm Deconstruction", grp: "Systemic", cues: "Satirical/critical depictions of private jets, throwaway excess, or disinformation" }
+    ];
+
+    const AUDIENCES = [
+      { tier: "A1 · High-Conviction Vanguard", seg: "UK: Progressive Activists (12%) · US: Alarmed (33%)", stance: "Actively Supportive (72% pool)", diet: "History Extra (15%), C4/BBC current affairs, documentaries & satire.", framing: "Systemic accountability (H1), climate justice (T19), extractive scrutiny (T11), paired with collective efficacy." },
+      { tier: "A2 · Mainstream Pragmatic Majority", seg: "UK: Incrementalist Left (21%) & Established Liberals (9%) · US: Concerned (25%)", stance: "Actively Supportive (72% pool)", diet: "Radio Times (31% Inc. Left), olive (33% Est. Lib), Gardeners' World, Good Food, BBC/ITV drama.", framing: "Practical transition (H2), hobby co-benefits (F5 Joy, F2 Health), dynamic social norms, verified claims." },
+      { tier: "A3 · Persuadable Local & Cost-Pressed Middle", seg: "UK: Rooted Patriots (20%) & Traditional Conservatives (8%) · US: Cautious (17%)", stance: "Conditional (22% — wins when non-preachy)", diet: "ITV/BBC soaps, daytime, British wildlife/countryside, Good Food (17% Rooted Patriots).", framing: "Lead with F3 Money/Thrift (lower bills, zero waste), F1 British Nature/Local Pride, F4 Energy Security & Green Lexicon." },
+      { tier: "A4 · Sceptical & Anti-Establishment", seg: "UK: Sceptical Scrollers (10%) & Dissenting Disruptors (20%)", stance: "Conditional (22%) to Unsupportive (6%)", diet: "Social video, live sport, Top Gear (17% Scrollers, 21% Disruptors).", framing: "Avoid Red Jargon ('Net Zero' mandates); use D1/D2 ambient placement, EV tech/autonomy (F4), savings (F3), humour." }
+    ];
+
+    const LEXICON = [
+      { title: "GREEN · Use Freely", badge: "badge-high", desc: "High comprehension (75–95%+) & positive sentiment", words: ["locally sourced", "protecting nature", "nature-friendly", "seasonal", "reducing food waste", "recyclable", "renewable energy", "energy-saving", "peat-free", "reduce CO2", "reusable"] },
+      { title: "AMBER · Ground with Proof", badge: "badge-warn", desc: "Moderate comprehension or triggers corporate greenwash scepticism (83%)", words: ["sustainable / sustainability", "eco-friendly", "green", "plant-based", "biodiversity", "regenerative", "carbon footprint (67%)"] },
+      { title: "RED · Avoid Unexplained", badge: "badge-red", desc: "Low comprehension or triggers partisan / 'preachy' pushback", words: ["circular economy (19%)", "carbon offsetting", "net zero (politicized)", "carbon calories (57%)", "eco-conscious", "GHG mitigation"] }
+    ];
+
+    const PRESETS = [
+      { label: "Grey's Anatomy Heatwave + Reel", title: "Grey's Anatomy — Extreme Heatwave Episode + Social Reel", vertical: "Scripted Screen", depth: "D3", horizon: "H2 · Journey & Transition", frame: "F2 · Health & Wellbeing", reality: true, attribution: true, denorm: true, cta: true, topics: ["T15", "T16", "T17"] },
+      { label: "Good Food Air-Fryer Recipe", title: "Good Food — Seasonal Traybake (Air-Fryer, No-Peel & Leftover Tip)", vertical: "Publishing (Print & Digital)", depth: "D2", horizon: "H2 · Journey & Transition", frame: "F3 · Money, Thrift & Fairness", reality: false, attribution: false, denorm: true, cta: false, topics: ["T04", "T02", "T08"] },
+      { label: "Gardeners' World Make a Metre Matter", title: "BBC Gardeners' World — Make a Metre Matter Pollinator Guide", vertical: "Publishing (Print & Digital)", depth: "D4", horizon: "H2 · Journey & Transition", frame: "F1 · Love (Family, Local Nature & Place)", reality: true, attribution: true, denorm: true, cta: true, topics: ["T07", "T06", "T05"] },
+      { label: "Brassic / Soap EV & Bins", title: "Brassic (Sky) — Mick's Electric Car & Recycling Scene", vertical: "Scripted Screen", depth: "D2", horizon: "H2 · Journey & Transition", frame: "F1 · Love (Family, Local Nature & Place)", reality: true, attribution: false, denorm: true, cta: false, topics: ["T03", "T08"] },
+      { label: "History Extra Little Ice Age", title: "History Extra — Societal Adaptation in the Little Ice Age", vertical: "Publishing (Print & Digital)", depth: "D4", horizon: "H0 · Historical Past", frame: "F4 · Power, Energy Security & Control", reality: true, attribution: true, denorm: false, cta: false, topics: ["T14", "T16", "T05"] }
+    ];
+
+    function switchTab(name) {
+      ["facets", "topics", "audience", "tagger"].forEach(t => {
+        document.getElementById("panel-" + t).classList.toggle("hidden", t !== name);
+        document.getElementById("tab-" + t).className = "px-4 py-2 rounded-lg text-xs font-semibold transition " + (t === name ? "btn-primary" : "btn-secondary");
+      });
+    }
+
+    function renderAll() {
+      document.getElementById("facets-grid").innerHTML = FACETS.map(f => `
+        <div class="surface rounded-xl p-5 space-y-2.5">
+          <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded btn-secondary">${f.id}</span>
+          <h3 class="text-base font-bold">${f.title}</h3>
+          <p class="text-xs italic muted">${f.q}</p>
+          <ul class="list-disc pl-4 space-y-1 text-xs">${f.items.map(i => `<li>${i}</li>`).join("")}</ul>
+        </div>
+      `).join("");
+
+      document.getElementById("audience-grid").innerHTML = AUDIENCES.map(a => `
+        <div class="subsurface rounded-xl p-4 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <span class="text-sm font-bold">${a.tier}</span>
+            <span class="font-mono px-2 py-0.5 rounded btn-secondary">${a.stance}</span>
+          </div>
+          <div class="font-mono muted">${a.seg}</div>
+          <div><strong>Media &amp; Brand Diet:</strong> ${a.diet}</div>
+          <div><strong>Optimal Framing:</strong> ${a.framing}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("lexicon-grid").innerHTML = LEXICON.map(l => {
+        const bg = l.badge === "badge-high" ? "var(--badge-high-bg)" : l.badge === "badge-warn" ? "var(--badge-warn-bg)" : "var(--badge-red-bg)";
+        const fg = l.badge === "badge-high" ? "var(--badge-high-fg)" : l.badge === "badge-warn" ? "var(--badge-warn-fg)" : "var(--badge-red-fg)";
+        return `
+          <div class="subsurface rounded-xl p-4 space-y-2.5 text-xs">
+            <span class="inline-block font-bold px-2.5 py-1 rounded" style="background:${bg};color:${fg}">${l.title}</span>
+            <p class="muted">${l.desc}</p>
+            <div class="flex flex-wrap gap-1.5 pt-1">${l.words.map(w => `<span class="px-2 py-1 rounded surface font-mono">${w}</span>`).join("")}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("preset-buttons").innerHTML = PRESETS.map((p, i) => `
+        <button onclick="loadPreset(${i})" class="px-3 py-1.5 rounded-lg text-xs font-medium subsurface hover:opacity-80">${p.label}</button>
+      `).join("");
+
+      document.getElementById("tagger-topics").innerHTML = TOPICS.map(t => `
+        <label class="flex items-start gap-1.5 p-1.5 rounded subsurface cursor-pointer">
+          <input type="checkbox" value="${t.code}" onchange="updateSummary()" class="t-chk mt-0.5" />
+          <span><strong class="font-mono">${t.code}</strong> ${t.name.split(",")[0]}</span>
+        </label>
+      `).join("");
+
+      renderTopics();
+      loadPreset(0);
+    }
+
+    function renderTopics() {
+      const d = document.getElementById("filter-domain").value;
+      const imp = document.getElementById("filter-impact").value;
+      const q = document.getElementById("search-topic").value.toLowerCase().trim();
+      const rows = TOPICS.filter(t => (d === "ALL" || t.domain === d) && (imp === "ALL" || t.grp === imp) && (!q || (t.code + " " + t.name + " " + t.barb + " " + t.cap + " " + t.cues).toLowerCase().includes(q)));
+      document.getElementById("topics-tbody").innerHTML = rows.map(t => `
+        <tr class="border-b" style="border-color: var(--border)">
+          <td class="p-3 font-mono font-bold">${t.code}</td>
+          <td class="p-3"><div class="font-bold">${t.name}</div><div class="muted">${t.domain}</div></td>
+          <td class="p-3 font-mono">${t.impact}</td>
+          <td class="p-3">${t.barb}</td>
+          <td class="p-3">${t.cap}</td>
+          <td class="p-3">${t.ipcc}</td>
+          <td class="p-3 muted">${t.cues}</td>
+        </tr>
+      `).join("");
+    }
+
+    function loadPreset(i) {
+      const p = PRESETS[i];
+      document.getElementById("tag-title").value = p.title;
+      document.getElementById("tag-vertical").value = p.vertical;
+      document.getElementById("tag-depth").value = p.depth;
+      document.getElementById("tag-horizon").value = p.horizon;
+      document.getElementById("tag-frame").value = p.frame;
+      document.getElementById("chk-reality").checked = p.reality;
+      document.getElementById("chk-attribution").checked = p.attribution;
+      document.getElementById("chk-denorm").checked = p.denorm;
+      document.getElementById("chk-cta").checked = p.cta;
+      document.querySelectorAll(".t-chk").forEach(c => { c.checked = p.topics.includes(c.value); });
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const depth = document.getElementById("tag-depth").value;
+      const codes = Array.from(document.querySelectorAll(".t-chk:checked")).map(c => c.value);
+      const sel = TOPICS.filter(t => codes.includes(t.code));
+      const barbMap = { "D-1": "No positive reference", "D0": "No references", "D1": "Implicit Visual (CAP Q2)", "D2": "Yes — Mentioned in passing", "D3": "Yes — Sub-plot / secondary item", "D4": "Yes — Main editorial focus" };
+      const immMap = { "D-1": "Untagged (Review Directives)", "D0": "Untagged", "D1": "Tag Type 2: Sustainable Contribution (Visual)", "D2": "Tag Type 2: Sustainable Contribution within Wider Content", "D3": "Tag Type 2 / Secondary Strand", "D4": "Tag Type 1: Intentional Climate-Focused Content (+15% KPI)" };
+
+      document.getElementById("human-scorecard").innerHTML = `
+        <div class="subsurface rounded-lg p-3 space-y-1.5">
+          <div><strong>Title:</strong> ${document.getElementById("tag-title").value}</div>
+          <div><strong>Media Vertical:</strong> ${document.getElementById("tag-vertical").value}</div>
+          <div><strong>UCCMST Depth:</strong> <span class="font-mono font-bold">${depth}</span></div>
+          <div><strong>Temporal Horizon:</strong> ${document.getElementById("tag-horizon").value}</div>
+          <div><strong>Human Value Frame:</strong> ${document.getElementById("tag-frame").value}</div>
+        </div>
+        <div class="subsurface rounded-lg p-3 space-y-1.5">
+          <div class="font-bold uppercase muted">Equivalent Tags Across Industry Systems</div>
+          <div><strong>BARB AdvantEdge Presence:</strong> ${barbMap[depth]}</div>
+          <div><strong>BARB Reference Topics:</strong> ${sel.map(t => t.barb).join("; ") || "None"}</div>
+          <div><strong>Immediate CMS Tag:</strong> ${immMap[depth]}</div>
+          <div><strong>Climate Reality Check:</strong> ${document.getElementById("chk-reality").checked ? "PASS" : "Implicit / N/A"}</div>
+          <div><strong>Explicit Climate Attribution:</strong> ${document.getElementById("chk-attribution").checked ? "YES" : "NO"}</div>
+        </div>
+        <div class="subsurface rounded-lg p-3 space-y-1.5">
+          <div class="font-bold uppercase muted">Selected Canonical Topics &amp; Impact Weights</div>
+          ${sel.length ? sel.map(t => `<div><span class="font-mono font-bold">${t.code}</span> ${t.name} — <span class="muted">${t.impact}</span></div>`).join("") : "<div class='muted'>Select one or more topics on the left.</div>"}
+        </div>
+      `;
+    }
+
+    function downloadCsvRow() {
+      const codes = Array.from(document.querySelectorAll(".t-chk:checked")).map(c => c.value);
+      const headers = ["Title", "Media_Vertical", "Integration_Depth", "Temporal_Horizon", "Value_Frame", "Reality_Check", "Explicit_Attribution", "Avoids_High_Carbon", "Companion_CTA", "Topics"];
+      const vals = [
+        document.getElementById("tag-title").value,
+        document.getElementById("tag-vertical").value,
+        document.getElementById("tag-depth").value,
+        document.getElementById("tag-horizon").value,
+        document.getElementById("tag-frame").value,
+        document.getElementById("chk-reality").checked,
+        document.getElementById("chk-attribution").checked,
+        document.getElementById("chk-denorm").checked,
+        document.getElementById("chk-cta").checked,
+        codes.join("|")
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+      const blob = new Blob([headers.join(",") + "\n" + vals.join(",") + "\n"], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "tagged_climate_content.csv";
+      a.click();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

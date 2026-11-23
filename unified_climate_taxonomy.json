@@ -1,0 +1,591 @@
+{
+  "taxonomy_id": "UCCMST",
+  "name": "Unified Climate Content & Media Sustainability Taxonomy",
+  "version": "1.0.0",
+  "source_notebook": {
+    "title": "Climate Content - RHU Hackathon",
+    "url": "https://notebook.google.com/notebook/e56720bd-ce2a-476f-afdf-b9b78828822d?pli=1",
+    "sources_count": 43,
+    "studio_artifacts_count": 4
+  },
+  "design_principles": [
+    "Single Responsibility (orthogonal facets — never mix media format with thematic topic)",
+    "Objective vs. Evaluative Plane Separation (BARB/TRP currency reliability in Plane B; strategic & psychological framing in Plane C)",
+    "Hierarchical Roll-up (6 L1 Domains -> 20 L2 Canonical Topics -> Granular L3 Cues & Keywords)",
+    "Structured Booleans for Cross-Cutting Checks (Climate Reality Check, Causal Attribution, High-Carbon De-normalisation, Multiplatform CTA)",
+    "Editorial Essence Separated from Distribution Channel",
+    "Real-World Carbon & Planetary Boundary Weighting (preventing low-impact recycling tokenism)",
+    "Curated Controlled Vocabularies + Automated AI/NLP Tagging Provenance"
+  ],
+  "planes": [
+    {
+      "plane_id": "PLANE_A",
+      "name": "Container, Provenance & Off-Screen Footprint",
+      "facets": ["container", "governance_footprint"]
+    },
+    {
+      "plane_id": "PLANE_B",
+      "name": "Objective Content Core (Currency & CMS Audit Layer)",
+      "facets": ["integration_depth", "thematic_topics"]
+    },
+    {
+      "plane_id": "PLANE_C",
+      "name": "Narrative Strategy, Audience Psychographics & Brainprint Impact",
+      "facets": ["narrative_mechanics", "framing_and_lexicon", "audience_alignment", "impact_measurement"]
+    }
+  ],
+  "facets": {
+    "container": {
+      "media_verticals": [
+        "Scripted_Screen",
+        "Unscripted_Screen",
+        "News_Current_Affairs",
+        "Publishing_Print_Digital",
+        "Audio_Podcast",
+        "Commercial_Advertising",
+        "Sports_Live_Event"
+      ],
+      "screen_scripted_formats": [
+        "Continuing_Drama_Soap",
+        "Procedural_Medical_Crime",
+        "Serialized_Drama",
+        "Comedy_Sitcom",
+        "SciFi_Speculative",
+        "Feature_Film",
+        "Childrens_Animation_Live"
+      ],
+      "screen_unscripted_formats": [
+        "Home_Property_Retrofit",
+        "Food_Cooking_Show",
+        "Natural_History_Wildlife",
+        "Docuseries_Observational",
+        "Reality_Competition_Game",
+        "Talk_Entertainment_Satire",
+        "Daytime_Magazine_Lifestyle"
+      ],
+      "publishing_content_types": [
+        "Story_Article",
+        "Recipe",
+        "Meal_Plan",
+        "Plant_Record",
+        "Product_Review",
+        "Entertainment_Review",
+        "Broadcast_Listing",
+        "Collection_Feature",
+        "Quiz_Puzzle",
+        "Glossary_Item",
+        "Live_Blog",
+        "User_Generated_Content"
+      ],
+      "editorial_types": [
+        "Narrative_Storytelling",
+        "Observational_Factual",
+        "Investigative_Analysis",
+        "Explainer_QA",
+        "How_To_Instructional",
+        "Guide_Recommendation",
+        "Opinion_Column",
+        "Interview_Profile",
+        "Listicle_Roundup",
+        "Historical_Timeline",
+        "Satire_Sketch"
+      ],
+      "intervention_intents": [
+        {
+          "code": "Entertainment_First",
+          "description": "Commercial entertainment or passion/lifestyle content whose primary purpose is enjoyment or utility, embedding sustainability organically (Rahmani et al., 2025)."
+        },
+        {
+          "code": "Education_Campaign_First",
+          "description": "Commissioned edutainment, issue documentary, PSA, or badged sustainability campaign (e.g., Make a Metre Matter, Planet Friendlier, Sky Zero)."
+        }
+      ],
+      "distribution_channels": {
+        "Owned": ["Linear_Broadcast", "BVOD_SVOD_Streaming", "Owned_Web_App", "Print_Magazine_Bookazine", "Newsletter_Email", "Live_Event"],
+        "Third_Party": ["Social_Short_Video", "Video_Longform_YouTube", "News_Aggregators", "Podcast_Platforms"]
+      }
+    },
+    "governance_footprint": {
+      "coding_provenance": [
+        { "code": "SRC_PRE", "label": "Pre-production self-report (CAP / commissioning)" },
+        { "code": "SRC_POST", "label": "Post-production self-report (as-delivered CAP)" },
+        { "code": "SRC_PRE_POST", "label": "Harmonised pre- and post-production self-report" },
+        { "code": "SRC_AUTO_NLP", "label": "Automated transcript, subtitle, or CMS AI classifier scan" },
+        { "code": "SRC_VERIFIED_HYBRID", "label": "Gold standard: AI/transcript scan + human visual/broadcast verification (BARB/TRP standard)" }
+      ],
+      "production_footprint_standards": [
+        "ALBERT_CERTIFIED",
+        "ACCELERATE_DEEP_DECARB",
+        "SPARK_CLEAN_POWER",
+        "STUDIO_SUSTAINABILITY_STANDARD",
+        "GREEN_RIDER",
+        "SEA_PGA_SCOPE_1_3",
+        "PUBLISHING_GOODIQ_ELITE_TRUSTED",
+        "UNVERIFIED_NA"
+      ]
+    },
+    "integration_depth": {
+      "levels": [
+        {
+          "code": "D-1",
+          "name": "Harmful_High_Carbon_Glamorisation",
+          "description": "Uncritically glamorises high-emission luxury/excess or amplifies climate disinformation.",
+          "crosswalk": { "rmf_mode": "Amplifying", "bit_principle": "Avoid #9" }
+        },
+        {
+          "code": "D0",
+          "name": "Absent_Climate_Silencing",
+          "description": "Zero visual, verbal, or contextual acknowledgement of climate or nature reality.",
+          "crosswalk": { "uit_ccs": "Level 0", "barb": "No, there are no verbal references", "rmf_mode": "Silencing", "immediate": "Untagged" }
+        },
+        {
+          "code": "D1",
+          "name": "Ambient_Visual_Planet_Placement",
+          "description": "Silent visual props, set dressing, or background habits (solar panels, EVs, heat pumps, induction hobs, wildlife gardens) without explicit dialogue.",
+          "crosswalk": { "uit_ccs": "Level 1", "climate_lens": "Tier 1: Climate Placement", "bafta_cap": "Q2 Visual/Implicit", "greenprint": "Green Backgrounding" }
+        },
+        {
+          "code": "D2",
+          "name": "Incidental_Mention_Or_Contributory_Nudge",
+          "description": "Passing dialogue line or embedded practical nudge inside wider content (recipe air-fryer/leftover swap, peat-free note, rail travel mention).",
+          "crosswalk": { "uit_ccs": "Level 2", "climate_lens": "Tier 2: Climate Mentions", "barb": "Yes, mentioned in passing", "immediate": "Tag Type 2: Sustainable contributions within wider content" }
+        },
+        {
+          "code": "D3",
+          "name": "World_Setting_Or_Secondary_Subplot",
+          "description": "Story setting visibly shaped by climate impacts/solutions OR dedicated B-story / recurring segment / short item.",
+          "crosswalk": { "uit_ccs": "Level 3", "climate_lens": "Tier 3: Climate World", "barb": "Yes, sub-plot, secondary storyline or short item" }
+        },
+        {
+          "code": "D4",
+          "name": "Character_Plot_Engine_Or_Intentional_Focus",
+          "description": "Central protagonist arc, conflict, or primary editorial subject/campaign revolves around climate, nature, or transition.",
+          "crosswalk": { "uit_ccs": "Level 4", "climate_lens": "Tier 4: Climate Characters", "barb": "Yes, main editorial focus or theme", "immediate": "Tag Type 1: Intentional climate-focused content" }
+        }
+      ],
+      "structural_booleans": [
+        "passes_climate_reality_check",
+        "explicit_causal_attribution",
+        "avoids_unsustainable_normalisation",
+        "critiques_unsustainable_behaviour",
+        "has_companion_cta_or_multiplatform_hook"
+      ]
+    },
+    "thematic_topics": [
+      {
+        "code": "T01",
+        "l1_domain": "Energy, Built Environment & Mobility",
+        "name": "Electricity & Clean Energy Systems",
+        "impact_tier": "High_Mitigation",
+        "crosswalk": {
+          "barb_19": "Electricity/Energy Systems",
+          "bafta_cap_14": "Electricity / Energy systems",
+          "cap_2023_share_pct": 7.7,
+          "albert_subtitles_ipcc": "Energy",
+          "planetary_boundary": "Climate Change"
+        },
+        "l3_cues_and_keywords": ["solar panel", "wind farm", "renewable energy", "clean energy", "green tariff", "smart meter", "grid upgrade", "microgrid"]
+      },
+      {
+        "code": "T02",
+        "l1_domain": "Energy, Built Environment & Mobility",
+        "name": "Buildings, Home Retrofit & Cooking Energy",
+        "impact_tier": "High_Mitigation",
+        "crosswalk": {
+          "barb_19": "Buildings",
+          "bafta_cap_14": "Buildings",
+          "cap_2023_share_pct": 4.3,
+          "albert_subtitles_ipcc": "Energy",
+          "planetary_boundary": "Climate Change"
+        },
+        "l3_cues_and_keywords": ["heat pump", "insulation", "induction hob", "retrofitting", "air fryer", "slow cooker", "pressure cooker", "lid on pan", "eco-concrete", "green cities"]
+      },
+      {
+        "code": "T03",
+        "l1_domain": "Energy, Built Environment & Mobility",
+        "name": "Transport & Sustainable Mobility",
+        "impact_tier": "High_Mitigation",
+        "crosswalk": {
+          "barb_19": "Transport",
+          "bafta_cap_14": "Transport",
+          "cap_2023_share_pct": 8.2,
+          "albert_subtitles_ipcc": "Travel",
+          "planetary_boundary": "Climate Change"
+        },
+        "l3_cues_and_keywords": ["electric vehicle", "electric car", "hybrid", "active travel", "cycle lane", "rail travel", "public transport", "flight reduction", "UK staycation"]
+      },
+      {
+        "code": "T04",
+        "l1_domain": "Food, Land & Living Nature",
+        "name": "Food Systems, Diet & Culinary Waste",
+        "impact_tier": "High_Mitigation",
+        "crosswalk": {
+          "barb_19": "Food/Agriculture/Land Use",
+          "bafta_cap_14": "Food, agriculture, land use",
+          "cap_2023_share_pct": 15.5,
+          "albert_subtitles_ipcc": "Food",
+          "planetary_boundary": "Climate Change & Land-System Change"
+        },
+        "l3_cues_and_keywords": ["plant-based", "vegan", "vegetarian", "meat reduction", "seasonal produce", "locally sourced", "food waste", "leftovers", "no-peel", "batch freezing"]
+      },
+      {
+        "code": "T05",
+        "l1_domain": "Food, Land & Living Nature",
+        "name": "Regenerative Farming, Soil & Land Stewardship",
+        "impact_tier": "High_Mitigation_And_Biosphere",
+        "crosswalk": {
+          "barb_19": "Food/Agriculture/Land Use",
+          "bafta_cap_14": "Food, agriculture, land use",
+          "albert_subtitles_ipcc": "Food",
+          "planetary_boundary": "Land-System Change & Biogeochemical Flows"
+        },
+        "l3_cues_and_keywords": ["regenerative agriculture", "soil health", "peat-free compost", "organic pest control", "agroforestry", "crop rotation", "monocropping"]
+      },
+      {
+        "code": "T06",
+        "l1_domain": "Food, Land & Living Nature",
+        "name": "Biodiversity, Wildlife & Ecosystem Loss",
+        "impact_tier": "Biosphere_Critical",
+        "crosswalk": {
+          "barb_19": "Biodiversity/Nature Loss",
+          "bafta_cap_14": "Nature / Biodiversity",
+          "cap_2023_share_pct": 13.5,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Biosphere Integrity & Ocean Acidification"
+        },
+        "l3_cues_and_keywords": ["biodiversity", "pollinators", "native species", "rewilding", "deforestation", "reforestation", "extinction", "marine conservation", "habitats"]
+      },
+      {
+        "code": "T07",
+        "l1_domain": "Food, Land & Living Nature",
+        "name": "Human Connection & Access to Nature",
+        "impact_tier": "Enabling_Cultural",
+        "crosswalk": {
+          "barb_19": "Connection to Natural World",
+          "bafta_cap_14": "CAP 2.0: Connection to Natural World",
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Biosphere Integrity"
+        },
+        "l3_cues_and_keywords": ["Make a Metre Matter", "wildlife garden", "urban green space", "forest school", "birdsong", "noticing nature", "countryside access"]
+      },
+      {
+        "code": "T08",
+        "l1_domain": "Circularity, Consumption & Pollution",
+        "name": "Waste Management, Repair & Circular Resources",
+        "impact_tier": "Low_To_Moderate_Entry_Point",
+        "crosswalk": {
+          "barb_19": "Waste management/Reduced consumption",
+          "bafta_cap_14": "Waste management / Reduced consumption",
+          "cap_2023_share_pct": 11.6,
+          "albert_subtitles_ipcc": "Resources",
+          "planetary_boundary": "Novel Entities"
+        },
+        "l3_cues_and_keywords": ["repair", "upcycle", "second-hand", "thrift", "composting", "reusable containers", "beeswax wrap", "single-use plastic", "recycling"]
+      },
+      {
+        "code": "T09",
+        "l1_domain": "Circularity, Consumption & Pollution",
+        "name": "Consumer Behaviour & Ethical Purchases",
+        "impact_tier": "Moderate_Entry_Point",
+        "crosswalk": {
+          "barb_19": "Consumer behaviour and purchases",
+          "bafta_cap_14": "Consumer behaviour and purchases",
+          "cap_2023_share_pct": 8.3,
+          "albert_subtitles_ipcc": "Resources",
+          "planetary_boundary": "Novel Entities"
+        },
+        "l3_cues_and_keywords": ["durability", "repairability", "sustainable fashion", "eco-friendly accommodation", "homemade gifts", "recyclable packaging"]
+      },
+      {
+        "code": "T10",
+        "l1_domain": "Circularity, Consumption & Pollution",
+        "name": "Air, Water, Soil & Chemical Pollution",
+        "impact_tier": "Health_And_Biosphere_Critical",
+        "crosswalk": {
+          "barb_19": "Pollution",
+          "bafta_cap_14": "CAP 2.0: Pollution",
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Novel Entities, Freshwater Change & Atmospheric Aerosols"
+        },
+        "l3_cues_and_keywords": ["river pollution", "sewage", "ocean pollution", "plastic pollution", "air quality", "toxic contaminants", "chemical runoff"]
+      },
+      {
+        "code": "T11",
+        "l1_domain": "Industry, Economy & Tech",
+        "name": "Extractive Industries, Manufacturing & Fossil Fuels",
+        "impact_tier": "Systemic_High",
+        "crosswalk": {
+          "barb_19": "Industry",
+          "bafta_cap_14": "Industry",
+          "cap_2023_share_pct": 3.7,
+          "albert_subtitles_ipcc": "Energy",
+          "planetary_boundary": "Climate Change & Ocean Acidification"
+        },
+        "l3_cues_and_keywords": ["fossil fuel industry", "oil drilling", "oil pipeline", "coal mine", "coal pollution", "fracking", "concrete manufacturing", "greenwashing"]
+      },
+      {
+        "code": "T12",
+        "l1_domain": "Industry, Economy & Tech",
+        "name": "Finance, Green Jobs & Just Economic Transition",
+        "impact_tier": "Systemic_High",
+        "crosswalk": {
+          "barb_19": "Finance/Investment/Economy/Jobs",
+          "bafta_cap_14": "Finance, investment, economy, jobs",
+          "cap_2023_share_pct": 2.7,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Systemic Economic Driver"
+        },
+        "l3_cues_and_keywords": ["green pensions", "sustainable banking", "green jobs", "net-zero workforce", "energy bill fairness", "disaster insurance", "community-owned farm"]
+      },
+      {
+        "code": "T13",
+        "l1_domain": "Industry, Economy & Tech",
+        "name": "Green Technology & Climate Innovation",
+        "impact_tier": "Enabling_Systemic",
+        "crosswalk": {
+          "barb_19": "Technology",
+          "bafta_cap_14": "Technology",
+          "cap_2023_share_pct": 4.5,
+          "albert_subtitles_ipcc": "Energy / Food",
+          "planetary_boundary": "Systemic Enabler"
+        },
+        "l3_cues_and_keywords": ["battery storage", "carbon capture", "vertical farming", "lab-grown meat", "clean hydrogen", "grid innovation"]
+      },
+      {
+        "code": "T14",
+        "l1_domain": "Science, Impacts, Health & Adaptation",
+        "name": "Climate Science & Planetary Systems",
+        "impact_tier": "Foundational_Literacy",
+        "crosswalk": {
+          "barb_19": "Science of Climate Change",
+          "bafta_cap_14": "CAP 2.0: Science of Climate Change",
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "All 9 Planetary Boundaries"
+        },
+        "l3_cues_and_keywords": ["climate change", "global warming", "greenhouse gas", "carbon dioxide", "melting glaciers", "ice caps", "planetary boundaries", "Little Ice Age"]
+      },
+      {
+        "code": "T15",
+        "l1_domain": "Science, Impacts, Health & Adaptation",
+        "name": "Extreme Weather & Physical Climate Impacts",
+        "impact_tier": "Physical_Risk",
+        "crosswalk": {
+          "barb_19": "Extreme weather and impact",
+          "bafta_cap_14": "Extreme weather and adaptation",
+          "cap_2023_share_pct": 6.5,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Climate Change & Freshwater Change"
+        },
+        "l3_cues_and_keywords": ["heat wave", "wildfire", "flood", "drought", "hurricane", "storm surge", "typhoon", "sea level rise"]
+      },
+      {
+        "code": "T16",
+        "l1_domain": "Science, Impacts, Health & Adaptation",
+        "name": "Climate Adaptation & Community Resilience",
+        "impact_tier": "Adaptation_Critical",
+        "crosswalk": {
+          "barb_19": "Adaptations to changes",
+          "bafta_cap_14": "Extreme weather and adaptation",
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Climate Change & Freshwater Change"
+        },
+        "l3_cues_and_keywords": ["climate adaptation", "climate resilience", "cooling centres", "flood defences", "drought-resistant plants", "heatwave preparedness"]
+      },
+      {
+        "code": "T17",
+        "l1_domain": "Science, Impacts, Health & Adaptation",
+        "name": "Climate-Linked Physical & Mental Health",
+        "impact_tier": "Human_Wellbeing",
+        "crosswalk": {
+          "barb_19": "Health and wellbeing",
+          "bafta_cap_14": "Health and wellbeing",
+          "cap_2023_share_pct": 7.6,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Climate Change & Aerosols"
+        },
+        "l3_cues_and_keywords": ["heatstroke", "heat-related illness", "asthma", "vector-borne disease", "climate anxiety", "eco-anxiety", "healthy sustainable diet"]
+      },
+      {
+        "code": "T18",
+        "l1_domain": "Governance, Justice & Norms",
+        "name": "Policy, Law & Civic Participation",
+        "impact_tier": "Systemic_High",
+        "crosswalk": {
+          "barb_19": "Policy/Civic participation",
+          "bafta_cap_14": "Policy / Civic participation",
+          "cap_2023_share_pct": 2.1,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Systemic Governance"
+        },
+        "l3_cues_and_keywords": ["climate policy", "environmental litigation", "citizen action", "community clean-up", "public accountability", "climate politics"]
+      },
+      {
+        "code": "T19",
+        "l1_domain": "Governance, Justice & Norms",
+        "name": "Climate Justice, Equity & Indigenous Stewardship",
+        "impact_tier": "Systemic_Equity",
+        "crosswalk": {
+          "barb_19": "Climate Justice and Inequality",
+          "bafta_cap_14": "CAP 2.0: Climate Justice and Inequality",
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Global & Intergenerational Justice"
+        },
+        "l3_cues_and_keywords": ["climate justice", "climate migration", "climate refugee", "Indigenous stewardship", "frontline communities", "intergenerational equity"]
+      },
+      {
+        "code": "T20",
+        "l1_domain": "Governance, Justice & Norms",
+        "name": "High-Carbon Excess & Misinformation Critique",
+        "impact_tier": "Norm_Deconstruction",
+        "crosswalk": {
+          "barb_19": "Unsustainable behaviours",
+          "bafta_cap_14": "Other",
+          "cap_2023_share_pct": 3.9,
+          "albert_subtitles_ipcc": "Environment",
+          "planetary_boundary": "Cultural & Informational Norming"
+        },
+        "l3_cues_and_keywords": ["excessive flying critique", "overconsumption satire", "greenwash exposure", "tackling climate misinformation"]
+      }
+    ],
+    "narrative_mechanics": {
+      "temporal_horizons": [
+        "H0_Historical_Ecological_Past",
+        "H1_Present_Justice_Accountability",
+        "H2_Journey_And_Transition",
+        "H3_Regenerative_Worldbuilding",
+        "H4_Dystopian_Cautionary_Future"
+      ],
+      "systemic_modes": [
+        "M0_Everyday_Practitioner_Host",
+        "M1_Revolutionary_Outsider",
+        "M2_Evolutionary_Insider",
+        "M3_Restorative_Steward",
+        "M4_Reformative_Civic_Adaptor"
+      ],
+      "media_functional_roles": [
+        "Agenda_Setting",
+        "Carbon_Literacy_Education",
+        "Everyday_Social_Norming",
+        "Holding_Power_To_Account",
+        "Countering_Misinformation",
+        "Inspiring_Wonder_And_Efficacy",
+        "Multiplatform_Campaigning"
+      ]
+    },
+    "framing_and_lexicon": {
+      "value_frames": [
+        { "code": "F1_Love_Protection_Place", "label": "Love: Protecting family, children, local wildlife & cherished places" },
+        { "code": "F2_Health_Wellbeing", "label": "Health: Clean air, heat safety, nourishing food & toxic-free communities" },
+        { "code": "F3_Money_Thrift_Fairness", "label": "Money: Lower household bills, zero-waste thrift, durability & economic fairness" },
+        { "code": "F4_Power_Autonomy_Security", "label": "Power: Homegrown energy independence, self-reliance & practical control" },
+        { "code": "F5_Joy_Craft_Passion", "label": "Joy & Craft: Culinary flavour, thriving gardens, humour & hobby mastery" }
+      ],
+      "tone_balance": [
+        "Solutions_And_Pride_Led",
+        "Balanced_70_30_Issue_To_Action",
+        "Matter_Of_Fact_Normalised",
+        "Unresolved_Alarm_Or_Guilt"
+      ],
+      "behavioural_levers": [
+        "Dynamic_Social_Norms",
+        "In_Group_Character_Identification",
+        "Procedural_How_To_Efficacy",
+        "Friction_Removal_Easy_Swap",
+        "Timely_Habit_Discontinuity",
+        "Narrative_Transportation_And_Humour"
+      ],
+      "src_planetary_equaliser": {
+        "Reliable": ["Be_Factful", "Simplify", "Time_It_Wisely"],
+        "Relatable": ["Link_To_Societal_Concerns", "Inspire_Collective_Action", "Highlight_Solutions"],
+        "Relevant": ["Navigate_Emotions", "Make_It_Personal", "Visualise_It"]
+      },
+      "lexicon_tiers": {
+        "GREEN_USE_FREELY": [
+          "locally sourced",
+          "locally grown",
+          "protecting nature",
+          "nature-friendly",
+          "seasonal",
+          "reducing food waste",
+          "recyclable",
+          "renewable energy",
+          "energy-saving",
+          "peat-free",
+          "reduce CO2",
+          "reusable"
+        ],
+        "AMBER_GROUND_WITH_PROOF": [
+          "sustainable",
+          "sustainability",
+          "eco-friendly",
+          "green",
+          "plant-based",
+          "biodiversity",
+          "regenerative",
+          "carbon footprint"
+        ],
+        "RED_AVOID_UNEXPLAINED": [
+          "circular economy",
+          "carbon offsetting",
+          "net zero",
+          "carbon calories",
+          "eco-conscious",
+          "greenhouse gas mitigation"
+        ]
+      }
+    },
+    "audience_alignment": {
+      "macro_tiers": [
+        {
+          "code": "A1_High_Conviction_Vanguard",
+          "uk_2026_segments": ["Progressive Activists (12%)"],
+          "uk_2020_segments": ["Progressive Activists (13%)"],
+          "us_six_americas": ["Alarmed (33%)"],
+          "harmony_quadrant": "People Power",
+          "ipsos_stance": "Actively Supportive (72% pool)"
+        },
+        {
+          "code": "A2_Mainstream_Pragmatic",
+          "uk_2026_segments": ["Incrementalist Left (21%)", "Established Liberals (9%)"],
+          "uk_2020_segments": ["Civic Pragmatists (13%)", "Established Liberals (12%)"],
+          "us_six_americas": ["Concerned (25%)"],
+          "harmony_quadrant": "People Power / If You Say So",
+          "ipsos_stance": "Actively Supportive (72% pool)"
+        },
+        {
+          "code": "A3_Persuadable_Middle",
+          "uk_2026_segments": ["Rooted Patriots (20%)", "Traditional Conservatives (8%)"],
+          "uk_2020_segments": ["Loyal Nationals (17%)", "Backbone Conservatives (15%)"],
+          "us_six_americas": ["Cautious (17%)"],
+          "harmony_quadrant": "Tough Cookies",
+          "ipsos_stance": "Neutral / Conditional (22% pool — receptive when story-first & non-preachy)"
+        },
+        {
+          "code": "A4_Sceptical_Disruptors",
+          "uk_2026_segments": ["Sceptical Scrollers (10%)", "Dissenting Disruptors (20%)"],
+          "uk_2020_segments": ["Disengaged Battlers (12%)", "Disengaged Traditionalists (18%)"],
+          "us_six_americas": ["Disengaged (5%)", "Doubtful (10%)", "Dismissive (9%)"],
+          "harmony_quadrant": "Don't Tread On Me",
+          "ipsos_stance": "Conditional (22%) to Actively Unsupportive (6%)"
+        }
+      ]
+    },
+    "impact_measurement": {
+      "evaluation_methods": [
+        "Content_Supply_Metadata_Audit",
+        "BARB_AdvantEdge_Currency_Reach",
+        "System1_Emotional_Creative_Test",
+        "Pre_Post_Audience_Survey",
+        "Causal_RCT_With_Propensity_Transportation",
+        "Implicit_Reaction_Time_Test",
+        "Digital_Search_And_Action_Trail"
+      ],
+      "brainprint_outcome_levels": [
+        "L1_Individual_Minds",
+        "L2_Individual_Behaviours",
+        "L3_Community_Norms",
+        "L4_Systemic_Structures"
+      ]
+    }
+  }
+}

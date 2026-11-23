@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://climatechallange.local/schemas/uccmst-v1.schema.json",
+  "title": "UCCMST v1.0 Content Tagging Record",
+  "description": "Interoperable metadata schema for tagging screen, publishing, audio, sport, and commercial content across the Unified Climate Content & Media Sustainability Taxonomy (UCCMST v1.0).",
+  "type": "object",
+  "required": [
+    "content_id",
+    "title",
+    "plane_a_container_and_footprint",
+    "plane_b_objective_content_core"
+  ],
+  "properties": {
+    "content_id": {
+      "type": "string",
+      "description": "Unique episode, script, CMS article, or ad asset identifier (e.g., BARB Content ID or Fabric UUID)."
+    },
+    "title": {
+      "type": "string"
+    },
+    "plane_a_container_and_footprint": {
+      "type": "object",
+      "required": ["media_vertical", "content_format", "intervention_intent", "coding_provenance"],
+      "properties": {
+        "media_vertical": {
+          "type": "string",
+          "enum": [
+            "Scripted_Screen",
+            "Unscripted_Screen",
+            "News_Current_Affairs",
+            "Publishing_Print_Digital",
+            "Audio_Podcast",
+            "Commercial_Advertising",
+            "Sports_Live_Event"
+          ]
+        },
+        "content_format": {
+          "type": "string",
+          "description": "L2 genre or CMS Content Type (e.g., Continuing_Drama_Soap, Procedural_Medical_Crime, Recipe, Plant_Record, Story_Article)."
+        },
+        "editorial_type": {
+          "type": "string",
+          "enum": [
+            "Narrative_Storytelling",
+            "Observational_Factual",
+            "Investigative_Analysis",
+            "Explainer_QA",
+            "How_To_Instructional",
+            "Guide_Recommendation",
+            "Opinion_Column",
+            "Interview_Profile",
+            "Listicle_Roundup",
+            "Historical_Timeline",
+            "Satire_Sketch"
+          ]
+        },
+        "intervention_intent": {
+          "type": "string",
+          "enum": ["Entertainment_First", "Education_Campaign_First"]
+        },
+        "distribution_channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Linear_Broadcast",
+              "BVOD_SVOD_Streaming",
+              "Owned_Web_App",
+              "Print_Magazine_Bookazine",
+              "Newsletter_Email",
+              "Live_Event",
+              "Social_Short_Video",
+              "Video_Longform_YouTube",
+              "News_Aggregators",
+              "Podcast_Platforms"
+            ]
+          }
+        },
+        "coding_provenance": {
+          "type": "string",
+          "enum": ["SRC_PRE", "SRC_POST", "SRC_PRE_POST", "SRC_AUTO_NLP", "SRC_VERIFIED_HYBRID"]
+        },
+        "production_footprint_standards": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ALBERT_CERTIFIED",
+              "ACCELERATE_DEEP_DECARB",
+              "SPARK_CLEAN_POWER",
+              "STUDIO_SUSTAINABILITY_STANDARD",
+              "GREEN_RIDER",
+              "SEA_PGA_SCOPE_1_3",
+              "PUBLISHING_GOODIQ_ELITE_TRUSTED",
+              "UNVERIFIED_NA"
+            ]
+          }
+        }
+      }
+    },
+    "plane_b_objective_content_core": {
+      "type": "object",
+      "required": ["integration_depth", "structural_checks", "thematic_topic_codes"],
+      "properties": {
+        "integration_depth": {
+          "type": "string",
+          "enum": ["D-1", "D0", "D1", "D2", "D3", "D4"]
+        },
+        "duration_or_space_share_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Optional TRP/BARB objective percentage of episode duration or article body devoted to sustainability themes."
+        },
+        "structural_checks": {
+          "type": "object",
+          "required": [
+            "passes_climate_reality_check",
+            "explicit_causal_attribution",
+            "avoids_unsustainable_normalisation",
+            "critiques_unsustainable_behaviour",
+            "has_companion_cta_or_multiplatform_hook"
+          ],
+          "properties": {
+            "passes_climate_reality_check": { "type": "boolean" },
+            "explicit_causal_attribution": { "type": "boolean" },
+            "avoids_unsustainable_normalisation": { "type": "boolean" },
+            "critiques_unsustainable_behaviour": { "type": "boolean" },
+            "has_companion_cta_or_multiplatform_hook": { "type": "boolean" }
+          }
+        },
+        "thematic_topic_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "T01", "T02", "T03", "T04", "T05",
+              "T06", "T07", "T08", "T09", "T10",
+              "T11", "T12", "T13", "T14", "T15",
+              "T16", "T17", "T18", "T19", "T20"
+            ]
+          }
+        }
+      }
+    },
+    "plane_c_strategy_and_impact": {
+      "type": "object",
+      "properties": {
+        "temporal_horizon": {
+          "type": "string",
+          "enum": [
+            "H0_Historical_Ecological_Past",
+            "H1_Present_Justice_Accountability",
+            "H2_Journey_And_Transition",
+            "H3_Regenerative_Worldbuilding",
+            "H4_Dystopian_Cautionary_Future"
+          ]
+        },
+        "systemic_mode": {
+          "type": "string",
+          "enum": [
+            "M0_Everyday_Practitioner_Host",
+            "M1_Revolutionary_Outsider",
+            "M2_Evolutionary_Insider",
+            "M3_Restorative_Steward",
+            "M4_Reformative_Civic_Adaptor"
+          ]
+        },
+        "value_frames": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "F1_Love_Protection_Place",
+              "F2_Health_Wellbeing",
+              "F3_Money_Thrift_Fairness",
+              "F4_Power_Autonomy_Security",
+              "F5_Joy_Craft_Passion"
+            ]
+          }
+        },
+        "tone_balance": {
+          "type": "string",
+          "enum": [
+            "Solutions_And_Pride_Led",
+            "Balanced_70_30_Issue_To_Action",
+            "Matter_Of_Fact_Normalised",
+            "Unresolved_Alarm_Or_Guilt"
+          ]
+        },
+        "lexicon_compliance": {
+          "type": "string",
+          "enum": ["GREEN_USE_FREELY", "AMBER_GROUNDED", "RED_JARGON_FLAGGED"]
+        },
+        "target_audience_tiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "A1_High_Conviction_Vanguard",
+              "A2_Mainstream_Pragmatic",
+              "A3_Persuadable_Middle",
+              "A4_Sceptical_Disruptors"
+            ]
+          }
+        },
+        "target_brainprint_levels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "L1_Individual_Minds",
+              "L2_Individual_Behaviours",
+              "L3_Community_Norms",
+              "L4_Systemic_Structures"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
