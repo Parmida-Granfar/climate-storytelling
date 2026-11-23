@@ -110,3 +110,20 @@ python3 youtube_climate_labeller.py "https://www.youtube.com/watch?v=VIDEO_ID" "
 # Full multimodal video + audio mode
 python3 youtube_climate_labeller.py "https://www.youtube.com/watch?v=VIDEO_ID" "Optional Title" multimodal
 ```
+
+---
+
+## Key Taxonomy Metrics
+
+### Integration Depth (`D-1` to `D4`)
+**Integration Depth** measures how deeply climate and sustainability themes are embedded into a video or storyline—ranging from passive visual props to the primary narrative core.
+
+| Level | Classification | Short Description |
+| :--- | :--- | :--- |
+| **`D-1`** | **Negative / High-Carbon** | Promotes carbon-intensive behavior or climate misinformation. |
+| **`D0`** | **Absent** | No visual or spoken reference to climate/environment. |
+| **`D1`** | **Visual Background** | Purely visual props with no speech (e.g., solar panels, EV in background). |
+| **`D2`** | **Brief Mention** | A short, passing verbal comment or single line of dialogue. |
+| **`D3`** | **Secondary Subplot** | A dedicated scene, segment, or secondary story arc about climate. |
+| **`D4`** | **Central Theme** | The main story/video is entirely focused on climate & sustainability. |
+
