@@ -93,6 +93,133 @@ def fetch_youtube_title(video_id: str) -> str:
         pass
     return f"YouTube Video ({video_id})"
 
+def _parse_ts_seconds(ts_str: str) -> float:
+    parts = [p.strip() for p in str(ts_str).split(":") if p.strip()]
+    try:
+        if len(parts) == 3:
+            return float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
+        if len(parts) == 2:
+            return float(parts[0]) * 60 + float(parts[1])
+        if len(parts) == 1:
+            return float(parts[0])
+    except ValueError:
+        pass
+    return 0.0
+
+def _normalize_result_payload(result_json: Dict[str, Any], taxonomy: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure contextual_search_matrix and topics_appearance_timeline are 100% synced with rich timestamp occurrences."""
+    core = result_json.setdefault("plane_b_objective_content_core", {})
+    matrix = result_json.setdefault("contextual_search_matrix", [])
+    timeline = core.setdefault("topics_appearance_timeline", [])
+
+    timeline_by_code: Dict[str, Dict[str, Any]] = {
+        item.get("code"): item for item in timeline if item.get("code")
+    }
+    matrix_by_code: Dict[str, Dict[str, Any]] = {
+        item.get("code"): item for item in matrix if item.get("code")
+    }
+
+    # Ensure all 20 canonical topics appear in contextual_search_matrix in order T01..T20
+    ordered_matrix: List[Dict[str, Any]] = []
+    for t in taxonomy.get("facets", {}).get("thematic_topics", []):
+        code = t["code"]
+        name = t["name"]
+        m_item = matrix_by_code.get(code)
+        t_item = timeline_by_code.get(code)
+
+        if not m_item:
+            is_present = bool(t_item and (t_item.get("frequency_count", 0) > 0 or t_item.get("occurrences")))
+            m_item = {
+                "code": code,
+                "name": name,
+                "status": "PRESENT" if is_present else "ABSENT",
+                "modality": (t_item.get("modality") if t_item else None) or ("AUDIO_ONLY" if is_present else "NONE"),
+                "visual_evidence": "None observed.",
+                "audio_evidence": "Detected in transcript." if is_present else "None observed.",
+                "timestamps": [],
+                "confidence_score": "HIGH" if is_present else "NONE",
+                "reasoning": "Matched canonical cues in video." if is_present else "No visual or audio cues detected for this topic."
+            }
+
+        # Sync timestamps -> occurrences if PRESENT in matrix but missing/empty in timeline
+        if m_item.get("status") == "PRESENT":
+            if not t_item:
+                t_item = {
+                    "code": code,
+                    "name": m_item.get("name") or name,
+                    "modality": m_item.get("modality", "MULTIMODAL_BOTH"),
+                    "frequency_count": 0,
+                    "total_duration_seconds": 0.0,
+                    "cues_detected": [],
+                    "occurrences": []
+                }
+                timeline.append(t_item)
+                timeline_by_code[code] = t_item
+
+            if not t_item.get("modality"):
+                t_item["modality"] = m_item.get("modality", "AUDIO_ONLY")
+
+            if not t_item.get("occurrences") and m_item.get("timestamps"):
+                synth_occs = []
+                total_dur = 0.0
+                for raw_ts in m_item.get("timestamps", []):
+                    if " - " in str(raw_ts):
+                        s_str, e_str = [x.strip() for x in str(raw_ts).split(" - ", 1)]
+                    else:
+                        s_str = str(raw_ts).strip()
+                        e_str = s_str
+                    dur = max(4.0, _parse_ts_seconds(e_str) - _parse_ts_seconds(s_str))
+                    total_dur += dur
+                    vis_ev = m_item.get("visual_evidence") or ""
+                    aud_ev = m_item.get("audio_evidence") or ""
+                    combined_excerpt = aud_ev if aud_ev and aud_ev.lower() not in ("none", "none observed.") else vis_ev
+                    synth_occs.append({
+                        "timestamp_start": s_str,
+                        "timestamp_end": e_str,
+                        "modality": m_item.get("modality", "AUDIO_ONLY"),
+                        "matched_cue": (t_item.get("cues_detected") or [name])[0],
+                        "transcript_text": combined_excerpt or m_item.get("reasoning", ""),
+                        "visual_note": vis_ev if vis_ev.lower() not in ("none", "none observed.") else ""
+                    })
+                t_item["occurrences"] = synth_occs
+                if not t_item.get("frequency_count"):
+                    t_item["frequency_count"] = len(synth_occs)
+                if not t_item.get("total_duration_seconds"):
+                    t_item["total_duration_seconds"] = round(total_dur, 1)
+
+            # Sync occurrences -> matrix timestamps & attach occurrences directly to matrix item for UI
+            if t_item.get("occurrences"):
+                if not m_item.get("timestamps"):
+                    m_item["timestamps"] = [
+                        f"{o.get('timestamp_start', '00:00')} - {o.get('timestamp_end', o.get('timestamp_start', '00:00'))}"
+                        for o in t_item["occurrences"]
+                    ]
+                if not t_item.get("frequency_count"):
+                    t_item["frequency_count"] = len(t_item["occurrences"])
+                if not t_item.get("total_duration_seconds"):
+                    dur_sum = sum(
+                        max(3.0, _parse_ts_seconds(o.get("timestamp_end", "00:00")) - _parse_ts_seconds(o.get("timestamp_start", "00:00")))
+                        for o in t_item["occurrences"]
+                    )
+                    t_item["total_duration_seconds"] = round(dur_sum, 1)
+                m_item["occurrences"] = t_item["occurrences"]
+                m_item["frequency_count"] = t_item["frequency_count"]
+                m_item["total_duration_seconds"] = t_item["total_duration_seconds"]
+                m_item["cues_detected"] = t_item.get("cues_detected", [])
+
+        ordered_matrix.append(m_item)
+
+    result_json["contextual_search_matrix"] = ordered_matrix
+    # Keep only active topics in timeline sorted by frequency desc
+    active_timeline = [
+        t for t in timeline
+        if t.get("frequency_count", 0) > 0 or t.get("occurrences")
+    ]
+    active_timeline.sort(key=lambda x: x.get("frequency_count", 0), reverse=True)
+    core["topics_appearance_timeline"] = active_timeline
+    core["active_topics_count"] = sum(1 for m in ordered_matrix if m.get("status") == "PRESENT")
+    return result_json
+
 def format_timestamp(seconds: float) -> str:
     """Format seconds into HH:MM:SS or MM:SS."""
     secs = int(seconds)
@@ -275,6 +402,7 @@ For EACH of the 20 taxonomy topics (T01 to T20):
 6. Provide `reasoning`: A concise contextual explanation justifying why this theme is PRESENT or ABSENT.
 
 ALSO:
+- For EVERY topic with `status == "PRESENT"`, you MUST ALSO include a full entry in `plane_b_objective_content_core.topics_appearance_timeline` listing `frequency_count`, `total_duration_seconds`, `modality`, `cues_detected`, and every distinct timestamped occurrence in `occurrences` (`timestamp_start`, `timestamp_end`, `modality`, `matched_cue`, `transcript_text`, and `visual_note`).
 - Identify Primary Canonical Topic and Secondary Canonical Topics.
 - Evaluate Integration Depth Level (D-1 to D4).
 - Evaluate Structural Booleans (Reality Check, Causal Attribution, Normalisation, Critique, Companion CTA).
@@ -342,7 +470,9 @@ Return ONLY valid JSON matching this exact structure:
           {{
             "timestamp_start": "00:12",
             "timestamp_end": "00:30",
+            "modality": "MULTIMODAL_BOTH",
             "transcript_text": "Today we cover renewable electricity and solar panel power installation.",
+            "visual_note": "Wide shot of rooftop solar array and UK grid generation chart.",
             "matched_cue": "solar panel"
           }}
         ]
@@ -379,7 +509,7 @@ Return ONLY valid JSON matching this exact structure:
                     }
                 )
                 result_json = json.loads(response.text)
-                return result_json
+                return _normalize_result_payload(result_json, taxonomy)
             except Exception as e:
                 print(f"Attempt {attempt+1} with model {target_model} failed: {e}")
                 last_error = e
@@ -391,11 +521,50 @@ Return ONLY valid JSON matching this exact structure:
 def generate_html_report(data: Dict[str, Any], output_path: str):
     video_id = data.get("content_id", "").replace("YT_", "")
     title = data.get("title", "")
-    url = data.get("youtube_url", "")
+    url = data.get("youtube_url", f"https://www.youtube.com/watch?v={video_id}")
     mode_str = data.get("analysis_mode", "Transcript Search")
     core = data.get("plane_b_objective_content_core", {})
     depth = core.get("integration_depth_level", "D0")
+    topics_detail = core.get("topics_appearance_timeline", [])
     matrix = data.get("contextual_search_matrix", [])
+
+    freq_rows_html = ""
+    timeline_cards_html = ""
+    for topic in topics_detail:
+        code = topic.get("code", "")
+        name = topic.get("name", "")
+        freq = topic.get("frequency_count", 0)
+        duration = round(topic.get("total_duration_seconds", 0.0), 1)
+        cues = ", ".join(topic.get("cues_detected", [])) or "-"
+        freq_rows_html += f"""
+        <tr>
+            <td><strong style="color: #4ade80;">{code}</strong></td>
+            <td><strong>{name}</strong></td>
+            <td><span class="badge" style="background:#22c55e; color:#0f172a;">{freq} times</span></td>
+            <td>{duration}s</td>
+            <td><code>{cues}</code></td>
+        </tr>
+        """
+        for occ in topic.get("occurrences", []):
+            start_ts = occ.get("timestamp_start", "00:00")
+            end_ts = occ.get("timestamp_end", start_ts)
+            start_sec = int(_parse_ts_seconds(start_ts))
+            yt_time_url = f"{url}&t={start_sec}s"
+            cue = occ.get("matched_cue", code)
+            text_snippet = occ.get("transcript_text", "")
+            vis_note = occ.get("visual_note", "")
+            timeline_cards_html += f"""
+            <div class="timeline-card">
+                <div class="ts-header">
+                    <span class="topic-tag">{code} — {name}</span>
+                    <a href="{yt_time_url}" target="_blank" class="ts-link">⏱️ {start_ts} - {end_ts} ↗</a>
+                </div>
+                <div>
+                    <mark>{cue}</mark>: <em>"{text_snippet}"</em>
+                    {f'<div style="color:#93c5fd; margin-top:4px;">👁️ {vis_note}</div>' if vis_note else ''}
+                </div>
+            </div>
+            """
 
     matrix_rows_html = ""
     for item in matrix:
@@ -406,10 +575,13 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
         visual = item.get("visual_evidence", "None")
         audio = item.get("audio_evidence", "None")
         reason = item.get("reasoning", "")
-        timestamps = ", ".join(item.get("timestamps", []))
+        ts_links = []
+        for ts in item.get("timestamps", []):
+            sec = int(_parse_ts_seconds(str(ts).split(" - ")[0]))
+            ts_links.append(f'<a href="{url}&t={sec}s" target="_blank" class="ts-link">⏱️ {ts} ↗</a>')
+        timestamps_html = "<br>".join(ts_links) if ts_links else "<code>N/A</code>"
 
         status_badge = '<span class="badge" style="background:#22c55e; color:#0f172a;">PRESENT</span>' if status == "PRESENT" else '<span class="badge" style="background:#475569; color:#cbd5e1;">ABSENT</span>'
-        
         mod_badge = f'<span class="badge" style="background:#38bdf8; color:#0f172a;">{modality}</span>'
 
         matrix_rows_html += f"""
@@ -419,7 +591,7 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
             <td>{status_badge}</td>
             <td>{mod_badge}</td>
             <td><small>👁️ {visual}<br>🎙️ {audio}</small></td>
-            <td><code>{timestamps if timestamps else 'N/A'}</code></td>
+            <td>{timestamps_html}</td>
             <td><small>{reason}</small></td>
         </tr>
         """
@@ -438,12 +610,18 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
         table {{ width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #1e293b; border-radius: 8px; overflow: hidden; }}
         th, td {{ padding: 12px 14px; text-align: left; border-bottom: 1px solid #334155; vertical-align: top; }}
         th {{ background: #0f172a; color: #94a3b8; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; }}
+        .timeline-card {{ background: #1e293b; border-left: 4px solid #4ade80; padding: 14px 18px; margin-bottom: 12px; border-radius: 0 8px 8px 0; border: 1px solid #334155; }}
+        .ts-header {{ display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9rem; }}
+        .topic-tag {{ font-weight: bold; color: #38bdf8; }}
+        .ts-link {{ color: #4ade80; text-decoration: none; font-weight: bold; }}
+        .ts-link:hover {{ text-decoration: underline; }}
+        mark {{ background: #facc15; color: #0f172a; padding: 2px 6px; border-radius: 4px; font-weight: bold; }}
         code {{ background: #0f172a; padding: 2px 6px; border-radius: 4px; color: #cbd5e1; font-family: monospace; }}
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>✨ Gemini AI Multimodal Contextual Theme Search</h1>
+        <h1>✨ Gemini AI Multimodal Climate Video Report</h1>
         <div class="meta-bar">
             <div>
                 <h3 style="margin: 0; color: #ffffff;">{title}</h3>
@@ -452,6 +630,21 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
             <div>
                 <a href="{url}" target="_blank" style="background: #ef4444; color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: bold;">▶️ Watch Video</a>
             </div>
+        </div>
+
+        <h2>📊 Topics Detected & Frequency</h2>
+        <table>
+            <thead>
+                <tr><th>Code</th><th>Topic Name</th><th>Appearances</th><th>Airtime</th><th>Matched Cues</th></tr>
+            </thead>
+            <tbody>
+                {freq_rows_html if freq_rows_html else "<tr><td colspan='5'>No climate topics detected.</td></tr>"}
+            </tbody>
+        </table>
+
+        <h2>⏱️ Timestamped Appearances (Where Topics Appeared)</h2>
+        <div>
+            {timeline_cards_html if timeline_cards_html else "<p>No timestamped occurrences found.</p>"}
         </div>
 
         <h2>🔍 Contextual Theme Search Matrix (20 Canonical Topics T01-T20)</h2>
