@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unified Climate Taxonomy Mindmap (White Background)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+    }
+    .mindmap-svg {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background-color: #ffffff;
+    }
+    .node-group {
+      cursor: pointer;
+    }
+    .node-group:hover .node-box {
+      filter: brightness(0.97);
+    }
+    .edge-path {
+      fill: none;
+      stroke-linecap: round;
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 antialiased p-4 m-0">
+  <div class="max-w-[1600px] mx-auto space-y-3">
+    <!-- Top Header & Controls Card -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-slate-900">
+              Unified Climate Content &amp; Media Sustainability Taxonomy
+            </h1>
+            <span class="px-2 py-0.5 text-xs font-mono rounded-md bg-white border border-slate-200 text-slate-600">
+              UCCMST v1.0
+            </span>
+          </div>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Hierarchical Mindmap: 6 L1 Domains &rarr; 20 L2 Canonical Themes (<span class="font-mono">T01&ndash;T20</span>) &rarr; 149 L3 Cues &amp; Keywords. Click any node to expand or inspect.
+          </p>
+        </div>
+
+        <!-- Search Box -->
+        <div class="relative min-w-[240px] flex-1 max-w-xs">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search code, theme, or keyword..."
+            class="w-full pl-3 pr-8 py-1.5 text-xs rounded-lg bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-sky-600"
+          />
+          <button
+            id="clearSearchBtn"
+            title="Clear search"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-900 px-1"
+          >
+            &times;
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-slate-600 mr-1">Depth:</span>
+          <button id="btnDepthDomains" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:border-slate-900 transition">
+            L1 Domains (6)
+          </button>
+          <button id="btnDepthThemes" class="px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white font-medium transition">
+            L2 Themes (20)
+          </button>
+          <button id="btnDepthCues" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:border-slate-900 transition">
+            L3 All Cues (149)
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Layout Switcher -->
+          <div class="flex items-center rounded-md border border-slate-300 bg-slate-100 p-0.5">
+            <button id="btnLayoutRadial" class="px-2.5 py-1 rounded bg-white text-slate-900 font-medium shadow-sm transition">
+              Centered Mindmap
+            </button>
+            <button id="btnLayoutTree" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition">
+              Left &rarr; Right Tree
+            </button>
+          </div>
+
+          <!-- Zoom Controls -->
+          <div class="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-1 py-0.5">
+            <button id="btnZoomOut" title="Zoom out" class="px-2 py-0.5 rounded hover:bg-slate-100 text-slate-800 font-mono">&minus;</button>
+            <span id="zoomReadout" class="px-1.5 font-mono tabular-nums text-slate-600 min-w-[46px] text-center">100%</span>
+            <button id="btnZoomIn" title="Zoom in" class="px-2 py-0.5 rounded hover:bg-slate-100 text-slate-800 font-mono">+</button>
+            <button id="btnFit" title="Fit mindmap to view" class="px-2 py-0.5 ml-0.5 rounded border-l border-slate-200 text-slate-600 hover:text-slate-900">
+              Fit
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Domain Legend Pills -->
+      <div id="domainLegend" class="flex flex-wrap items-center gap-1.5 pt-1 text-xs"></div>
+    </div>
+
+    <!-- Interactive Pure-White SVG Canvas Card -->
+    <div class="relative bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+      <svg id="mindmapSvg" class="mindmap-svg w-full block cursor-grab active:cursor-grabbing" style="height: 560px;">
+        <rect x="0" y="0" width="100%" height="100%" fill="#ffffff" />
+        <g id="viewport">
+          <g id="edgesLayer"></g>
+          <g id="nodesLayer"></g>
+        </g>
+      </svg>
+
+      <!-- Subtle Canvas Helper Overlay -->
+      <div class="pointer-events-none absolute bottom-2.5 right-3 px-2.5 py-1 rounded-md bg-white/95 border border-slate-200 text-xs text-slate-500 shadow-sm">
+        Drag to pan &middot; Scroll to zoom &middot; Click theme to toggle cues
+      </div>
+
+      <!-- Search Match Pill -->
+      <div id="searchStatus" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-md bg-white/95 border border-sky-600 text-xs text-slate-900 shadow-sm"></div>
+    </div>
+
+    <!-- Node Details & Cues Inspector Card -->
+    <div id="inspectorCard" class="bg-slate-50 border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div id="inspectorContent"></div>
+    </div>
+  </div>
+
+  <script>
+    const RAW_TOPICS = [
+      {
+        code: "T01",
+        domain: "Energy, Built Environment & Mobility",
+        name: "Electricity & Clean Energy Systems",
+        cues: ["solar panel", "wind farm", "renewable energy", "clean energy", "green tariff", "smart meter", "grid upgrade", "microgrid"]
+      },
+      {
+        code: "T02",
+        domain: "Energy, Built Environment & Mobility",
+        name: "Buildings, Home Retrofit & Cooking Energy",
+        cues: ["heat pump", "insulation", "induction hob", "retrofitting", "air fryer", "slow cooker", "pressure cooker", "lid on pan", "eco-concrete", "green cities"]
+      },
+      {
+        code: "T03",
+        domain: "Energy, Built Environment & Mobility",
+        name: "Transport & Sustainable Mobility",
+        cues: ["electric vehicle", "electric car", "hybrid", "active travel", "cycle lane", "rail travel", "public transport", "flight reduction", "UK staycation"]
+      },
+      {
+        code: "T04",
+        domain: "Food, Land & Living Nature",
+        name: "Food Systems, Diet & Culinary Waste",
+        cues: ["plant-based", "vegan", "vegetarian", "meat reduction", "seasonal produce", "locally sourced", "food waste", "leftovers", "no-peel", "batch freezing"]
+      },
+      {
+        code: "T05",
+        domain: "Food, Land & Living Nature",
+        name: "Regenerative Farming, Soil & Land Stewardship",
+        cues: ["regenerative agriculture", "soil health", "peat-free compost", "organic pest control", "agroforestry", "crop rotation", "monocropping"]
+      },
+      {
+        code: "T06",
+        domain: "Food, Land & Living Nature",
+        name: "Biodiversity, Wildlife & Ecosystem Loss",
+        cues: ["biodiversity", "pollinators", "native species", "rewilding", "deforestation", "reforestation", "extinction", "marine conservation", "habitats"]
+      },
+      {
+        code: "T07",
+        domain: "Food, Land & Living Nature",
+        name: "Human Connection & Access to Nature",
+        cues: ["Make a Metre Matter", "wildlife garden", "urban green space", "forest school", "birdsong", "noticing nature", "countryside access"]
+      },
+      {
+        code: "T08",
+        domain: "Circularity, Consumption & Pollution",
+        name: "Waste Management, Repair & Circular Resources",
+        cues: ["repair", "upcycle", "second-hand", "thrift", "composting", "reusable containers", "beeswax wrap", "single-use plastic", "recycling"]
+      },
+      {
+        code: "T09",
+        domain: "Circularity, Consumption & Pollution",
+        name: "Consumer Behaviour & Ethical Purchases",
+        cues: ["durability", "repairability", "sustainable fashion", "eco-friendly accommodation", "homemade gifts", "recyclable packaging"]
+      },
+      {
+        code: "T10",
+        domain: "Circularity, Consumption & Pollution",
+        name: "Air, Water, Soil & Chemical Pollution",
+        cues: ["river pollution", "sewage", "ocean pollution", "plastic pollution", "air quality", "toxic contaminants", "chemical runoff"]
+      },
+      {
+        code: "T11",
+        domain: "Industry, Economy & Tech",
+        name: "Extractive Industries, Manufacturing & Fossil Fuels",
+        cues: ["fossil fuel industry", "oil drilling", "oil pipeline", "coal mine", "coal pollution", "fracking", "concrete manufacturing", "greenwashing"]
+      },
+      {
+        code: "T12",
+        domain: "Industry, Economy & Tech",
+        name: "Finance, Green Jobs & Just Economic Transition",
+        cues: ["green pensions", "sustainable banking", "green jobs", "net-zero workforce", "energy bill fairness", "disaster insurance", "community-owned farm"]
+      },
+      {
+        code: "T13",
+        domain: "Industry, Economy & Tech",
+        name: "Green Technology & Climate Innovation",
+        cues: ["battery storage", "carbon capture", "vertical farming", "lab-grown meat", "clean hydrogen", "grid innovation"]
+      },
+      {
+        code: "T14",
+        domain: "Science, Impacts, Health & Adaptation",
+        name: "Climate Science & Planetary Systems",
+        cues: ["climate change", "global warming", "greenhouse gas", "carbon dioxide", "melting glaciers", "ice caps", "planetary boundaries", "Little Ice Age"]
+      },
+      {
+        code: "T15",
+        domain: "Science, Impacts, Health & Adaptation",
+        name: "Extreme Weather & Physical Climate Impacts",
+        cues: ["heat wave", "wildfire", "flood", "drought", "hurricane", "storm surge", "typhoon", "sea level rise"]
+      },
+      {
+        code: "T16",
+        domain: "Science, Impacts, Health & Adaptation",
+        name: "Climate Adaptation & Community Resilience",
+        cues: ["climate adaptation", "climate resilience", "cooling centres", "flood defences", "drought-resistant plants", "heatwave preparedness"]
+      },
+      {
+        code: "T17",
+        domain: "Science, Impacts, Health & Adaptation",
+        name: "Climate-Linked Physical & Mental Health",
+        cues: ["heatstroke", "heat-related illness", "asthma", "vector-borne disease", "climate anxiety", "eco-anxiety", "healthy sustainable diet"]
+      },
+      {
+        code: "T18",
+        domain: "Governance, Justice & Norms",
+        name: "Policy, Law & Civic Participation",
+        cues: ["climate policy", "environmental litigation", "citizen action", "community clean-up", "public accountability", "climate politics"]
+      },
+      {
+        code: "T19",
+        domain: "Governance, Justice & Norms",
+        name: "Climate Justice, Equity & Indigenous Stewardship",
+        cues: ["climate justice", "climate migration", "climate refugee", "Indigenous stewardship", "frontline communities", "intergenerational equity"]
+      },
+      {
+        code: "T20",
+        domain: "Governance, Justice & Norms",
+        name: "High-Carbon Excess & Misinformation Critique",
+        cues: ["excessive flying critique", "overconsumption satire", "greenwash exposure", "tackling climate misinformation"]
+      }
+    ];
+
+    // High-contrast domain palette tailored for a pure white background
+    const DOMAIN_PALETTE = [
+      { main: "#0284c7", tint: "#f0f9ff" }, // Sky Blue — Energy, Built Environment & Mobility
+      { main: "#16a34a", tint: "#f0fdf4" }, // Emerald Green — Food, Land & Living Nature
+      { main: "#d97706", tint: "#fffbeb" }, // Amber — Circularity, Consumption & Pollution
+      { main: "#4f46e5", tint: "#eef2ff" }, // Indigo — Industry, Economy & Tech
+      { main: "#e11d48", tint: "#fff1f2" }, // Rose — Science, Impacts, Health & Adaptation
+      { main: "#7c3aed", tint: "#f5f3ff" }  // Violet — Governance, Justice & Norms
+    ];
+
+    // Build hierarchical tree structure
+    const domainMap = new Map();
+    RAW_TOPICS.forEach((t) => {
+      if (!domainMap.has(t.domain)) {
+        const idx = domainMap.size;
+        const pal = DOMAIN_PALETTE[idx % DOMAIN_PALETTE.length];
+        domainMap.set(t.domain, {
+          id: `D${idx + 1}`,
+          type: "domain",
+          label: t.domain,
+          color: pal.main,
+          tint: pal.tint,
+          domainIndex: idx,
+          expanded: true,
+          children: []
+        });
+      }
+      const dNode = domainMap.get(t.domain);
+      const themeNode = {
+        id: t.code,
+        type: "theme",
+        code: t.code,
+        label: t.name,
+        domainLabel: t.domain,
+        color: dNode.color,
+        tint: dNode.tint,
+        expanded: false,
+        cues: t.cues,
+        children: t.cues.map((cue, cIdx) => ({
+          id: `${t.code}_C${cIdx + 1}`,
+          type: "cue",
+          label: cue,
+          parentCode: t.code,
+          parentName: t.name,
+          domainLabel: t.domain,
+          color: dNode.color,
+          tint: dNode.tint,
+          expanded: false,
+          children: []
+        }))
+      };
+      dNode.children.push(themeNode);
+    });
+
+    const TREE_ROOT = {
+      id: "ROOT",
+      type: "root",
+      label: "Unified Climate Taxonomy",
+      sublabel: "6 Domains · 20 Themes",
+      color: "#0f172a",
+      expanded: true,
+      children: Array.from(domainMap.values())
+    };
+
+    let state = {
+      layout: "radial",
+      scale: 1,
+      panX: 0,
+      panY: 0,
+      selectedId: "D1",
+      searchQuery: "",
+      activeDepthPreset: "themes"
+    };
+
+    const nodeIndex = new Map();
+    function indexNodes(node, parent = null) {
+      node.parent = parent;
+      nodeIndex.set(node.id, node);
+      (node.children || []).forEach((c) => indexNodes(c, node));
+    }
+    indexNodes(TREE_ROOT);
+
+    function wrapText(text, maxChars) {
+      const words = text.split(/\s+/);
+      const lines = [];
+      let current = "";
+      for (const word of words) {
+        if (!current) {
+          current = word;
+        } else if ((current + " " + word).length <= maxChars) {
+          current += " " + word;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    function measureNode(node) {
+      if (node.type === "root") {
+        node.lines = ["Unified Climate", "Taxonomy (UCCMST)"];
+        node.width = 176;
+        node.height = 58;
+      } else if (node.type === "domain") {
+        node.lines = wrapText(node.label, 22);
+        node.width = 192;
+        node.height = Math.max(46, node.lines.length * 16 + 20);
+      } else if (node.type === "theme") {
+        node.lines = wrapText(node.label, 26);
+        node.width = 236;
+        node.height = Math.max(44, node.lines.length * 15 + 18);
+      } else if (node.type === "cue") {
+        node.lines = [node.label];
+        const approxW = Math.max(96, Math.min(230, node.label.length * 7.2 + 28));
+        node.width = approxW;
+        node.height = 26;
+      }
+    }
+
+    function computeMatches(query) {
+      const q = query.trim().toLowerCase();
+      const matchedIds = new Set();
+      if (!q) return matchedIds;
+
+      nodeIndex.forEach((node) => {
+        if (node.type === "root") return;
+        const hay = [node.code || "", node.label || ""].join(" ").toLowerCase();
+        if (hay.includes(q)) {
+          matchedIds.add(node.id);
+        }
+      });
+      return matchedIds;
+    }
+
+    function getVisibleChildren(node) {
+      if (!node.expanded || !node.children || node.children.length === 0) return [];
+      return node.children;
+    }
+
+    function vGapFor(node) {
+      if (node.type === "theme") return 5;
+      if (node.type === "domain") return 10;
+      return 18;
+    }
+
+    function computeSubtreeHeight(node) {
+      measureNode(node);
+      const kids = getVisibleChildren(node);
+      if (kids.length === 0) {
+        node.subtreeHeight = node.height;
+        return node.subtreeHeight;
+      }
+      const gap = vGapFor(node);
+      let sum = 0;
+      kids.forEach((c, idx) => {
+        sum += computeSubtreeHeight(c);
+        if (idx > 0) sum += gap;
+      });
+      node.subtreeHeight = Math.max(node.height, sum);
+      return node.subtreeHeight;
+    }
+
+    function assignBranchPositions(node, centerX, centerY, side, hGap) {
+      node.x = centerX;
+      node.y = centerY;
+      node.side = side;
+
+      const kids = getVisibleChildren(node);
+      if (kids.length === 0) return;
+
+      const gap = vGapFor(node);
+      let totalKidsH = 0;
+      kids.forEach((c, idx) => {
+        totalKidsH += c.subtreeHeight;
+        if (idx > 0) totalKidsH += gap;
+      });
+
+      let cursorY = centerY - totalKidsH / 2;
+      const parentEdgeX = centerX + side * (node.width / 2);
+
+      kids.forEach((c) => {
+        const childCenterY = cursorY + c.subtreeHeight / 2;
+        const childCenterX = parentEdgeX + side * (hGap + c.width / 2);
+        assignBranchPositions(c, childCenterX, childCenterY, side, c.type === "theme" ? 42 : 34);
+        cursorY += c.subtreeHeight + gap;
+      });
+    }
+
+    function layoutMindmap() {
+      measureNode(TREE_ROOT);
+      TREE_ROOT.x = 0;
+      TREE_ROOT.y = 0;
+      TREE_ROOT.side = 1;
+
+      const domains = getVisibleChildren(TREE_ROOT);
+      domains.forEach((d) => computeSubtreeHeight(d));
+
+      const hGapRoot = 52;
+
+      if (state.layout === "tree") {
+        const gap = 18;
+        let totalH = 0;
+        domains.forEach((d, i) => {
+          totalH += d.subtreeHeight;
+          if (i > 0) totalH += gap;
+        });
+        let cursorY = -totalH / 2;
+        const rootRight = TREE_ROOT.width / 2;
+        domains.forEach((d) => {
+          const cy = cursorY + d.subtreeHeight / 2;
+          const cx = rootRight + hGapRoot + d.width / 2;
+          assignBranchPositions(d, cx, cy, 1, 44);
+          cursorY += d.subtreeHeight + gap;
+        });
+      } else {
+        const rightDomains = domains.slice(0, 3);
+        const leftDomains = domains.slice(3);
+        const gap = 20;
+
+        let rightH = 0;
+        rightDomains.forEach((d, i) => {
+          rightH += d.subtreeHeight;
+          if (i > 0) rightH += gap;
+        });
+        let cursorR = -rightH / 2;
+        const rootRight = TREE_ROOT.width / 2;
+        rightDomains.forEach((d) => {
+          const cy = cursorR + d.subtreeHeight / 2;
+          const cx = rootRight + hGapRoot + d.width / 2;
+          assignBranchPositions(d, cx, cy, 1, 44);
+          cursorR += d.subtreeHeight + gap;
+        });
+
+        let leftH = 0;
+        leftDomains.forEach((d, i) => {
+          leftH += d.subtreeHeight;
+          if (i > 0) leftH += gap;
+        });
+        let cursorL = -leftH / 2;
+        const rootLeft = -TREE_ROOT.width / 2;
+        leftDomains.forEach((d) => {
+          const cy = cursorL + d.subtreeHeight / 2;
+          const cx = rootLeft - hGapRoot - d.width / 2;
+          assignBranchPositions(d, cx, cy, -1, 44);
+          cursorL += d.subtreeHeight + gap;
+        });
+      }
+    }
+
+    function collectVisibleNodes(node, list = [], edges = []) {
+      list.push(node);
+      const kids = getVisibleChildren(node);
+      kids.forEach((c) => {
+        edges.push({ from: node, to: c });
+        collectVisibleNodes(c, list, edges);
+      });
+      return { nodes: list, edges };
+    }
+
+    const svgEl = document.getElementById("mindmapSvg");
+    const viewportEl = document.getElementById("viewport");
+    const edgesLayer = document.getElementById("edgesLayer");
+    const nodesLayer = document.getElementById("nodesLayer");
+    const zoomReadout = document.getElementById("zoomReadout");
+
+    function updateViewportTransform() {
+      viewportEl.setAttribute(
+        "transform",
+        `translate(${state.panX.toFixed(1)}, ${state.panY.toFixed(1)}) scale(${state.scale.toFixed(4)})`
+      );
+      zoomReadout.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function fitToView() {
+      const { nodes } = collectVisibleNodes(TREE_ROOT);
+      if (nodes.length === 0) return;
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      nodes.forEach((n) => {
+        minX = Math.min(minX, n.x - n.width / 2);
+        maxX = Math.max(maxX, n.x + n.width / 2);
+        minY = Math.min(minY, n.y - n.height / 2);
+        maxY = Math.max(maxY, n.y + n.height / 2);
+      });
+
+      const rect = svgEl.getBoundingClientRect();
+      const svgW = rect.width || 1100;
+      const svgH = rect.height || 560;
+      const padX = 42;
+      const padY = 34;
+
+      const contentW = Math.max(1, maxX - minX + padX * 2);
+      const contentH = Math.max(1, maxY - minY + padY * 2);
+
+      const scale = Math.min(svgW / contentW, svgH / contentH, 1.12);
+      state.scale = Math.max(0.22, scale);
+
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      state.panX = svgW / 2 - cx * state.scale;
+      state.panY = svgH / 2 - cy * state.scale;
+      updateViewportTransform();
+    }
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function render() {
+      layoutMindmap();
+      const { nodes, edges } = collectVisibleNodes(TREE_ROOT);
+      const matchedIds = computeMatches(state.searchQuery);
+      const hasSearch = state.searchQuery.trim().length > 0;
+
+      const searchStatusEl = document.getElementById("searchStatus");
+      if (hasSearch) {
+        searchStatusEl.classList.remove("hidden");
+        searchStatusEl.textContent = `${matchedIds.size} match${matchedIds.size === 1 ? "" : "es"} for "${state.searchQuery.trim()}"`;
+      } else {
+        searchStatusEl.classList.add("hidden");
+      }
+
+      edgesLayer.innerHTML = "";
+      nodesLayer.innerHTML = "";
+
+      edges.forEach(({ from, to }) => {
+        const side = to.side || 1;
+        const x1 = from.x + side * (from.width / 2);
+        const y1 = from.y;
+        const x2 = to.x - side * (to.width / 2);
+        const y2 = to.y;
+        const dx = Math.abs(x2 - x1) * 0.52;
+        const c1x = x1 + side * dx;
+        const c2x = x2 - side * dx;
+
+        const d = `M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`;
+        const dimmed = hasSearch && !subtreeHasMatch(to, matchedIds);
+
+        const path = createSvgEl("path", {
+          d,
+          class: "edge-path",
+          style: `stroke: ${to.color}; stroke-width: ${to.type === "domain" ? 2.4 : to.type === "theme" ? 1.8 : 1.3}px; opacity: ${dimmed ? 0.16 : 0.78};`
+        });
+        edgesLayer.appendChild(path);
+      });
+
+      nodes.forEach((node) => {
+        const isSelected = state.selectedId === node.id;
+        const isMatch = matchedIds.has(node.id);
+        const dimmed = hasSearch && !isMatch && !subtreeHasMatch(node, matchedIds);
+
+        const g = createSvgEl("g", {
+          class: "node-group",
+          transform: `translate(${node.x - node.width / 2}, ${node.y - node.height / 2})`,
+          style: `opacity: ${dimmed ? 0.25 : 1};`
+        });
+
+        if (node.type === "root") {
+          const rect = createSvgEl("rect", {
+            x: 0,
+            y: 0,
+            width: node.width,
+            height: node.height,
+            rx: 14,
+            class: "node-box",
+            style: `fill: #0f172a; stroke: ${isSelected ? "#0284c7" : "#0f172a"}; stroke-width: ${isSelected ? 3 : 1.5}px;`
+          });
+          g.appendChild(rect);
+
+          node.lines.forEach((line, idx) => {
+            const txt = createSvgEl("text", {
+              x: node.width / 2,
+              y: 23 + idx * 16,
+              "text-anchor": "middle",
+              style: "fill: #ffffff; font-size: 13px; font-weight: 600;"
+            });
+            txt.textContent = line;
+            g.appendChild(txt);
+          });
+        } else if (node.type === "domain") {
+          const rect = createSvgEl("rect", {
+            x: 0,
+            y: 0,
+            width: node.width,
+            height: node.height,
+            rx: 10,
+            class: "node-box",
+            style: `fill: ${node.tint}; stroke: ${node.color}; stroke-width: ${isSelected || isMatch ? 2.6 : 1.8}px;`
+          });
+          g.appendChild(rect);
+
+          const accent = createSvgEl("rect", {
+            x: 0,
+            y: 0,
+            width: 5,
+            height: node.height,
+            rx: 2.5,
+            style: `fill: ${node.color};`
+          });
+          g.appendChild(accent);
+
+          const startY = (node.height - (node.lines.length - 1) * 15) / 2 + 4;
+          node.lines.forEach((line, idx) => {
+            const txt = createSvgEl("text", {
+              x: 13,
+              y: startY + idx * 15,
+              style: "fill: #0f172a; font-size: 12.5px; font-weight: 600;"
+            });
+            txt.textContent = line;
+            g.appendChild(txt);
+          });
+
+          const badgeText = node.expanded ? `${node.children.length}` : `+${node.children.length}`;
+          const badgeW = 24;
+          const badge = createSvgEl("rect", {
+            x: node.width - badgeW - 7,
+            y: node.height / 2 - 9,
+            width: badgeW,
+            height: 18,
+            rx: 9,
+            style: `fill: #ffffff; stroke: ${node.color}; stroke-width: 1.2px;`
+          });
+          g.appendChild(badge);
+
+          const bTxt = createSvgEl("text", {
+            x: node.width - badgeW / 2 - 7,
+            y: node.height / 2 + 4,
+            "text-anchor": "middle",
+            style: "fill: #334155; font-size: 12px; font-family: ui-monospace, monospace; font-weight: 600;"
+          });
+          bTxt.textContent = badgeText;
+          g.appendChild(bTxt);
+        } else if (node.type === "theme") {
+          const rect = createSvgEl("rect", {
+            x: 0,
+            y: 0,
+            width: node.width,
+            height: node.height,
+            rx: 9,
+            class: "node-box",
+            style: `fill: #ffffff; stroke: ${isSelected || isMatch ? node.color : "#cbd5e1"}; stroke-width: ${isSelected || isMatch ? 2.3 : 1.3}px;`
+          });
+          g.appendChild(rect);
+
+          const codeRect = createSvgEl("rect", {
+            x: 7,
+            y: node.height / 2 - 10,
+            width: 32,
+            height: 20,
+            rx: 5,
+            style: `fill: ${node.color};`
+          });
+          g.appendChild(codeRect);
+
+          const codeTxt = createSvgEl("text", {
+            x: 23,
+            y: node.height / 2 + 4,
+            "text-anchor": "middle",
+            style: "fill: #ffffff; font-size: 12px; font-weight: 700; font-family: ui-monospace, monospace;"
+          });
+          codeTxt.textContent = node.code;
+          g.appendChild(codeTxt);
+
+          const startY = (node.height - (node.lines.length - 1) * 14.5) / 2 + 4;
+          node.lines.forEach((line, idx) => {
+            const txt = createSvgEl("text", {
+              x: 45,
+              y: startY + idx * 14.5,
+              style: "fill: #0f172a; font-size: 12px; font-weight: 500;"
+            });
+            txt.textContent = line;
+            g.appendChild(txt);
+          });
+
+          const cueBadgeW = 28;
+          const cueBadge = createSvgEl("rect", {
+            x: node.width - cueBadgeW - 6,
+            y: node.height / 2 - 9,
+            width: cueBadgeW,
+            height: 18,
+            rx: 9,
+            style: `fill: ${node.expanded ? node.color : "#f1f5f9"}; stroke: ${node.expanded ? node.color : "#cbd5e1"}; stroke-width: 1px;`
+          });
+          g.appendChild(cueBadge);
+
+          const cueTxt = createSvgEl("text", {
+            x: node.width - cueBadgeW / 2 - 6,
+            y: node.height / 2 + 4,
+            "text-anchor": "middle",
+            style: `fill: ${node.expanded ? "#ffffff" : "#475569"}; font-size: 12px; font-family: ui-monospace, monospace;`
+          });
+          cueTxt.textContent = node.expanded ? `−${node.cues.length}` : `+${node.cues.length}`;
+          g.appendChild(cueTxt);
+        } else if (node.type === "cue") {
+          const rect = createSvgEl("rect", {
+            x: 0,
+            y: 0,
+            width: node.width,
+            height: node.height,
+            rx: 13,
+            class: "node-box",
+            style: `fill: #f8fafc; stroke: ${isMatch || isSelected ? node.color : "#cbd5e1"}; stroke-width: ${isMatch || isSelected ? 2 : 1.1}px;`
+          });
+          g.appendChild(rect);
+
+          const dot = createSvgEl("circle", {
+            cx: 11,
+            cy: node.height / 2,
+            r: 3.2,
+            style: `fill: ${node.color};`
+          });
+          g.appendChild(dot);
+
+          const txt = createSvgEl("text", {
+            x: 20,
+            y: node.height / 2 + 4,
+            style: "fill: #1e293b; font-size: 12px;"
+          });
+          txt.textContent = node.label;
+          g.appendChild(txt);
+        }
+
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          handleNodeClick(node);
+        });
+
+        nodesLayer.appendChild(g);
+      });
+
+      renderInspector();
+    }
+
+    function subtreeHasMatch(node, matchedIds) {
+      if (matchedIds.has(node.id)) return true;
+      if (!node.children) return false;
+      return node.children.some((c) => subtreeHasMatch(c, matchedIds));
+    }
+
+    function handleNodeClick(node) {
+      state.selectedId = node.id;
+      if (node.type === "domain" || node.type === "theme") {
+        node.expanded = !node.expanded;
+      } else if (node.type === "root") {
+        const anyCollapsed = TREE_ROOT.children.some((d) => !d.expanded);
+        TREE_ROOT.children.forEach((d) => { d.expanded = anyCollapsed; });
+      }
+      render();
+    }
+
+    function renderDomainLegend() {
+      const container = document.getElementById("domainLegend");
+      container.innerHTML = "";
+      TREE_ROOT.children.forEach((d) => {
+        const btn = document.createElement("button");
+        btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:border-slate-800 text-slate-800 transition";
+        btn.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${d.color}"></span>
+          <span class="truncate max-w-[220px]">${d.label}</span>
+          <span class="font-mono text-slate-500">(${d.children.length})</span>
+        `;
+        btn.addEventListener("click", () => {
+          d.expanded = true;
+          state.selectedId = d.id;
+          render();
+          const rect = svgEl.getBoundingClientRect();
+          state.panX = (rect.width || 1100) / 2 - d.x * state.scale;
+          state.panY = (rect.height || 560) / 2 - d.y * state.scale;
+          updateViewportTransform();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderInspector() {
+      const el = document.getElementById("inspectorContent");
+      const node = nodeIndex.get(state.selectedId) || TREE_ROOT;
+
+      if (node.type === "root") {
+        const totalCues = RAW_TOPICS.reduce((acc, t) => acc + t.cues.length, 0);
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+            <div>
+              <div class="text-xs text-slate-500">Root Taxonomy</div>
+              <div class="text-sm font-semibold text-slate-900">Unified Climate Content &amp; Media Sustainability Taxonomy (UCCMST)</div>
+            </div>
+            <div class="text-xs font-mono text-slate-600">6 Domains &middot; 20 Themes &middot; ${totalCues} Cues</div>
+          </div>
+          <p class="text-xs text-slate-600 mt-2">
+            Click any <strong class="text-slate-900">Domain</strong> pill above or any <strong class="text-slate-900">Theme (T01&ndash;T20)</strong> node in the mindmap to inspect its nested themes and L3 cues &amp; keywords.
+          </p>
+        `;
+      } else if (node.type === "domain") {
+        const themesHtml = node.children.map((t) => `
+          <button data-select-id="${t.id}" class="text-left p-2.5 rounded-lg bg-white border border-slate-200 hover:border-slate-500 transition space-y-1.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 font-medium text-xs text-slate-900">
+                <span class="px-1.5 py-0.5 rounded font-mono text-white" style="background:${t.color}">${t.code}</span>
+                ${t.label}
+              </span>
+              <span class="text-xs font-mono text-slate-500 shrink-0">${t.cues.length} cues</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${t.cues.map((c) => `<span class="px-2 py-0.5 rounded-full text-xs bg-slate-100 border border-slate-200 text-slate-700">${c}</span>`).join("")}
+            </div>
+          </button>
+        `).join("");
+
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full" style="background:${node.color}"></span>
+              <div>
+                <div class="text-xs text-slate-500">L1 Domain</div>
+                <div class="text-sm font-semibold text-slate-900">${node.label}</div>
+              </div>
+            </div>
+            <button id="btnExpandDomainCues" class="px-2.5 py-1 rounded-md text-xs border border-slate-300 bg-white hover:border-slate-900 text-slate-800">
+              Toggle All Cues in Domain on Map
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3">
+            ${themesHtml}
+          </div>
+        `;
+
+        document.getElementById("btnExpandDomainCues")?.addEventListener("click", () => {
+          node.expanded = true;
+          const shouldExpand = node.children.some((t) => !t.expanded);
+          node.children.forEach((t) => { t.expanded = shouldExpand; });
+          render();
+          fitToView();
+        });
+
+        el.querySelectorAll("[data-select-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = nodeIndex.get(btn.getAttribute("data-select-id"));
+            if (target) {
+              target.expanded = true;
+              state.selectedId = target.id;
+              render();
+            }
+          });
+        });
+      } else if (node.type === "theme" || node.type === "cue") {
+        const theme = node.type === "theme" ? node : node.parent;
+        const activeCue = node.type === "cue" ? node.label : null;
+
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-1.5 text-xs text-slate-500">
+                <button id="breadcrumbDomain" class="hover:underline text-slate-900 font-medium">${theme.domainLabel}</button>
+                <span>&rsaquo;</span>
+                <span class="font-mono">${theme.code}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded font-mono text-xs font-bold text-white" style="background:${theme.color}">${theme.code}</span>
+                <span class="text-sm font-semibold text-slate-900">${theme.label}</span>
+              </div>
+            </div>
+            <button id="btnToggleThemeMap" class="px-2.5 py-1 rounded-md text-xs border border-slate-300 bg-white hover:border-slate-900 text-slate-800">
+              ${theme.expanded ? "Collapse Cues on Map" : "Expand Cues on Map"}
+            </button>
+          </div>
+          <div class="mt-2.5">
+            <div class="text-xs text-slate-500 mb-1.5">L3 Cues &amp; Keywords (${theme.cues.length}):</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${theme.cues.map((c) => `
+                <span class="px-2.5 py-1 rounded-full text-xs border ${c === activeCue ? "border-sky-600 bg-sky-50 font-medium text-slate-900" : "border-slate-300 bg-white text-slate-800"}">
+                  ${c}
+                </span>
+              `).join("")}
+            </div>
+          </div>
+        `;
+
+        document.getElementById("breadcrumbDomain")?.addEventListener("click", () => {
+          state.selectedId = theme.parent.id;
+          render();
+        });
+        document.getElementById("btnToggleThemeMap")?.addEventListener("click", () => {
+          theme.expanded = !theme.expanded;
+          render();
+        });
+      }
+    }
+
+    function setDepthPreset(preset) {
+      state.activeDepthPreset = preset;
+      TREE_ROOT.children.forEach((d) => {
+        d.expanded = preset !== "domains";
+        d.children.forEach((t) => {
+          t.expanded = preset === "cues";
+        });
+      });
+
+      const mapping = {
+        domains: "btnDepthDomains",
+        themes: "btnDepthThemes",
+        cues: "btnDepthCues"
+      };
+      Object.entries(mapping).forEach(([key, id]) => {
+        const btn = document.getElementById(id);
+        if (key === preset) {
+          btn.className = "px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white font-medium transition";
+        } else {
+          btn.className = "px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:border-slate-900 transition";
+        }
+      });
+
+      render();
+      fitToView();
+    }
+
+    document.getElementById("btnDepthDomains").addEventListener("click", () => setDepthPreset("domains"));
+    document.getElementById("btnDepthThemes").addEventListener("click", () => setDepthPreset("themes"));
+    document.getElementById("btnDepthCues").addEventListener("click", () => setDepthPreset("cues"));
+
+    function setLayout(mode) {
+      state.layout = mode;
+      const radialBtn = document.getElementById("btnLayoutRadial");
+      const treeBtn = document.getElementById("btnLayoutTree");
+      if (mode === "radial") {
+        radialBtn.className = "px-2.5 py-1 rounded bg-white text-slate-900 font-medium shadow-sm transition";
+        treeBtn.className = "px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition";
+      } else {
+        treeBtn.className = "px-2.5 py-1 rounded bg-white text-slate-900 font-medium shadow-sm transition";
+        radialBtn.className = "px-2.5 py-1 rounded text-slate-600 hover:text-slate-900 transition";
+      }
+      render();
+      fitToView();
+    }
+
+    document.getElementById("btnLayoutRadial").addEventListener("click", () => setLayout("radial"));
+    document.getElementById("btnLayoutTree").addEventListener("click", () => setLayout("tree"));
+
+    const searchInput = document.getElementById("searchInput");
+    const clearSearchBtn = document.getElementById("clearSearchBtn");
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value;
+      state.searchQuery = q;
+      clearSearchBtn.classList.toggle("hidden", q.length === 0);
+
+      const trimmed = q.trim().toLowerCase();
+      if (trimmed.length >= 2) {
+        TREE_ROOT.children.forEach((d) => {
+          let domainHasHit = d.label.toLowerCase().includes(trimmed);
+          d.children.forEach((t) => {
+            const cueHit = t.cues.some((c) => c.toLowerCase().includes(trimmed));
+            const themeHit = t.code.toLowerCase().includes(trimmed) || t.label.toLowerCase().includes(trimmed);
+            t.expanded = cueHit;
+            if (cueHit || themeHit) domainHasHit = true;
+          });
+          if (domainHasHit) d.expanded = true;
+        });
+      }
+      render();
+      if (trimmed.length >= 2) fitToView();
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      state.searchQuery = "";
+      clearSearchBtn.classList.add("hidden");
+      setDepthPreset("themes");
+    });
+
+    let isPanning = false;
+    let startClientX = 0;
+    let startClientY = 0;
+    let startPanX = 0;
+    let startPanY = 0;
+
+    svgEl.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".node-group")) return;
+      isPanning = true;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      startPanX = state.panX;
+      startPanY = state.panY;
+      svgEl.setPointerCapture(e.pointerId);
+    });
+
+    svgEl.addEventListener("pointermove", (e) => {
+      if (!isPanning) return;
+      state.panX = startPanX + (e.clientX - startClientX);
+      state.panY = startPanY + (e.clientY - startClientY);
+      updateViewportTransform();
+    });
+
+    svgEl.addEventListener("pointerup", (e) => {
+      if (!isPanning) return;
+      isPanning = false;
+      svgEl.releasePointerCapture(e.pointerId);
+    });
+
+    svgEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = svgEl.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nextScale = Math.min(2.6, Math.max(0.2, state.scale * factor));
+      const ratio = nextScale / state.scale;
+
+      state.panX = mx - (mx - state.panX) * ratio;
+      state.panY = my - (my - state.panY) * ratio;
+      state.scale = nextScale;
+      updateViewportTransform();
+    }, { passive: false });
+
+    function zoomBy(factor) {
+      const rect = svgEl.getBoundingClientRect();
+      const cx = (rect.width || 1100) / 2;
+      const cy = (rect.height || 560) / 2;
+      const nextScale = Math.min(2.6, Math.max(0.2, state.scale * factor));
+      const ratio = nextScale / state.scale;
+      state.panX = cx - (cx - state.panX) * ratio;
+      state.panY = cy - (cy - state.panY) * ratio;
+      state.scale = nextScale;
+      updateViewportTransform();
+    }
+
+    document.getElementById("btnZoomIn").addEventListener("click", () => zoomBy(1.2));
+    document.getElementById("btnZoomOut").addEventListener("click", () => zoomBy(1 / 1.2));
+    document.getElementById("btnFit").addEventListener("click", fitToView);
+
+    window.addEventListener("resize", fitToView);
+
+    renderDomainLegend();
+    render();
+    requestAnimationFrame(fitToView);
+  </script>
+</body>
+</html>
