@@ -14,12 +14,15 @@ import sys
 import os
 import re
 import json
+import math
 import time
 import glob
+import uuid
+import datetime
 import subprocess
 import urllib.parse
 import urllib.request
-from typing import Dict, List, Any, Tuple
+from typing import Dict, List, Any, Tuple, Optional
 from google import genai
 from google.genai import types
 
@@ -50,6 +53,10 @@ _load_local_dotenv()
 
 TAXONOMY_PATH = os.path.join(BASE_DIR, "unified_climate_taxonomy.json")
 SCHEMA_PATH = os.path.join(BASE_DIR, "taxonomy_coding_schema.json")
+HITL_DATASET_PATH = os.path.join(BASE_DIR, "hitl_ground_truth_dataset.json")
+
+# In-memory cache of active Gemini Files API uploads keyed by video_id
+_UPLOADED_MEDIA_CACHE: Dict[str, Any] = {}
 
 def load_master_taxonomy() -> Dict[str, Any]:
     with open(TAXONOMY_PATH, 'r') as f:
@@ -336,6 +343,45 @@ def download_youtube_video_media(video_id: str) -> str:
         print(f"yt-dlp local download unavailable ({proc.stderr[:180]}). Will use direct Gemini YouTube URI multimodal input.", flush=True)
         return ""
 
+def _prepare_multimodal_part(client: genai.Client, video_id: str, mode: str) -> Tuple[Optional[Any], str]:
+    """Prepare and cache multimodal video part (Gemini Files API or native YouTube URI fallback)."""
+    if mode != "multimodal":
+        return None, "Transcript Only (Text/Speech VLM Mode)"
+
+    cached_file = _UPLOADED_MEDIA_CACHE.get(video_id)
+    if cached_file is not None:
+        try:
+            refreshed = client.files.get(name=cached_file.name)
+            if refreshed.state.name == "ACTIVE":
+                print(f"Reusing active Gemini Files API upload for {video_id}: {refreshed.name}", flush=True)
+                return refreshed, "Full Multimodal VLM Active (Video Frames + Visual Slides/Charts + Audio)"
+        except Exception:
+            _UPLOADED_MEDIA_CACHE.pop(video_id, None)
+
+    media_file_path = download_youtube_video_media(video_id)
+    if media_file_path and os.path.exists(media_file_path):
+        print(f"Uploading media file to Gemini Files API: {media_file_path}...", flush=True)
+        uploaded_file = client.files.upload(file=media_file_path)
+        print(f"File uploaded. State: {uploaded_file.state.name}. Waiting for processing...", flush=True)
+
+        while uploaded_file.state.name == "PROCESSING":
+            time.sleep(2)
+            uploaded_file = client.files.get(name=uploaded_file.name)
+
+        if uploaded_file.state.name == "ACTIVE":
+            _UPLOADED_MEDIA_CACHE[video_id] = uploaded_file
+            print("Gemini File API processing ACTIVE!", flush=True)
+            return uploaded_file, "Full Multimodal VLM Active (Video Frames + Visual Slides/Charts + Audio)"
+        else:
+            print(f"File processing state {uploaded_file.state.name}; falling back to direct YouTube URI.", flush=True)
+
+    yt_part = types.Part.from_uri(
+        file_uri=f"https://www.youtube.com/watch?v={video_id}",
+        mime_type="video/*"
+    )
+    print("Using native Gemini YouTube URI multimodal video analysis!", flush=True)
+    return yt_part, "Full Multimodal VLM Active (Direct YouTube Video + Visuals + Audio)"
+
 def analyze_video_with_gemini(video_id: str, title: str, transcript: List[Dict[str, Any]], mode: str = "transcript") -> Dict[str, Any]:
     """Uses Gemini API to reason over video transcript or direct multimodal media for UCCMST v1.0 Contextual Theme Search."""
     client = genai.Client()
@@ -352,33 +398,7 @@ def analyze_video_with_gemini(video_id: str, title: str, transcript: List[Dict[s
     
     full_transcript_str = "\n".join(formatted_transcript_lines)
 
-    multimodal_part = None
-    media_status_msg = "Transcript Only (Text/Speech Search)"
-    if mode == "multimodal":
-        media_file_path = download_youtube_video_media(video_id)
-        if media_file_path and os.path.exists(media_file_path):
-            print(f"Uploading media file to Gemini Files API: {media_file_path}...", flush=True)
-            uploaded_file = client.files.upload(file=media_file_path)
-            print(f"File uploaded. State: {uploaded_file.state.name}. Waiting for processing...", flush=True)
-            
-            while uploaded_file.state.name == "PROCESSING":
-                time.sleep(2)
-                uploaded_file = client.files.get(name=uploaded_file.name)
-            
-            if uploaded_file.state.name == "ACTIVE":
-                multimodal_part = uploaded_file
-                media_status_msg = "Full Multimodal Active (Video Frames + Visual Slides/Charts + Audio)"
-                print("Gemini File API processing ACTIVE!", flush=True)
-            else:
-                print(f"File processing state {uploaded_file.state.name}; falling back to direct YouTube URI.", flush=True)
-
-        if multimodal_part is None:
-            multimodal_part = types.Part.from_uri(
-                file_uri=f"https://www.youtube.com/watch?v={video_id}",
-                mime_type="video/*"
-            )
-            media_status_msg = "Full Multimodal Active (Direct YouTube Video + Visuals + Audio)"
-            print("Using native Gemini YouTube URI multimodal video analysis!", flush=True)
+    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode)
 
     prompt = f"""You are an expert UK Media Content Auditor specializing in climate taxonomy labeling (UCCMST v1.0).
 Analyze the following video content for: "{title}" (YouTube ID: {video_id}).
@@ -517,6 +537,690 @@ Return ONLY valid JSON matching this exact structure:
     
     print(f"All model attempts failed. Last error: {last_error}")
     raise last_error
+
+
+def build_hitl_dimensions_spec(taxonomy: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Build controlled-vocabulary specification for the 10 HITL Data Labeling dimensions."""
+    facets = taxonomy.get("facets", {})
+    topics_raw = facets.get("thematic_topics", [])
+
+    primary_topic_options = [
+        {"code": t["code"], "title": f"{t['code']} — {t['name']} ({t.get('l1_domain', '')})"}
+        for t in topics_raw
+    ] + [
+        {"code": "NONE_D0", "title": "NONE_D0 — No Climate Topic Present (Climate Silencing / D0)"}
+    ]
+
+    secondary_topic_options = [
+        {"code": t["code"], "title": f"{t['code']} — {t['name']}"}
+        for t in topics_raw
+    ] + [
+        {"code": "NONE", "title": "NONE — No Secondary Climate Topic"}
+    ]
+
+    seen_bafta = []
+    for t in topics_raw:
+        b_cat = t.get("crosswalk", {}).get("bafta_cap_14")
+        if b_cat and b_cat not in seen_bafta:
+            seen_bafta.append(b_cat)
+    bafta_options = [{"code": c, "title": c} for c in seen_bafta] + [
+        {"code": "None / Non-Climate Content", "title": "None / Non-Climate Content (D0)"}
+    ]
+
+    depth_options = [
+        {
+            "code": lv["code"],
+            "title": f"{lv['code']} — {lv['name'].replace('_', ' ')}: {lv['description']}"
+        }
+        for lv in facets.get("integration_depth", {}).get("levels", [])
+    ]
+
+    vertical_options = [
+        {"code": v, "title": v.replace("_", " ")}
+        for v in facets.get("container", {}).get("media_verticals", [])
+    ]
+
+    editorial_options = [
+        {"code": e, "title": e.replace("_", " ")}
+        for e in facets.get("container", {}).get("editorial_types", [])
+    ]
+
+    frame_options = [
+        {"code": vf["code"], "title": f"{vf['code'].split('_')[0]} — {vf['label']}"}
+        for vf in facets.get("framing_and_lexicon", {}).get("value_frames", [])
+    ] + [
+        {"code": "F0_None_Neutral", "title": "F0 — Neutral / Non-Climate Framing"}
+    ]
+
+    audience_options = [
+        {
+            "code": a["code"],
+            "title": f"{a['code'].replace('_', ' ')} ({', '.join(a.get('uk_2026_segments', []))})"
+        }
+        for a in facets.get("audience_alignment", {}).get("macro_tiers", [])
+    ]
+
+    tone_options = [
+        {"code": tb, "title": tb.replace("_", " ")}
+        for tb in facets.get("framing_and_lexicon", {}).get("tone_balance", [])
+    ]
+
+    brainprint_options = [
+        {"code": bp, "title": bp.replace("_", " ")}
+        for bp in facets.get("impact_measurement", {}).get("brainprint_outcome_levels", [])
+    ]
+
+    return [
+        {
+            "dimension_id": "primary_topic",
+            "plane": "Plane B · Objective Content Core",
+            "label_name": "Primary Climate Topic (UCCMST T01–T20)",
+            "description": "Most prominent sustainability or climate topic depicted visually or verbally.",
+            "options": primary_topic_options,
+        },
+        {
+            "dimension_id": "secondary_topic",
+            "plane": "Plane B · Objective Content Core",
+            "label_name": "Secondary / Supporting Climate Topic",
+            "description": "Second most relevant climate/nature theme, or NONE if single-topic / non-climate.",
+            "options": secondary_topic_options,
+        },
+        {
+            "dimension_id": "bafta_cap_category",
+            "plane": "Plane B · BAFTA albert CAP",
+            "label_name": "BAFTA albert CAP-14 Category",
+            "description": "Official UK broadcaster BAFTA albert Climate Action Plan content category.",
+            "options": bafta_options,
+        },
+        {
+            "dimension_id": "integration_depth",
+            "plane": "Plane B · Integration Depth",
+            "label_name": "Integration Depth Tier (D-1 to D4)",
+            "description": "How deeply sustainability/climate is woven into visual props, dialogue, or plot.",
+            "options": depth_options,
+        },
+        {
+            "dimension_id": "media_vertical",
+            "plane": "Plane A · Container & Format",
+            "label_name": "Media Vertical",
+            "description": "Top-level broadcast, publishing, digital, or commercial container vertical.",
+            "options": vertical_options,
+        },
+        {
+            "dimension_id": "editorial_type",
+            "plane": "Plane A · Container & Format",
+            "label_name": "Editorial Format / Essence",
+            "description": "Underlying editorial structure independent of distribution platform.",
+            "options": editorial_options,
+        },
+        {
+            "dimension_id": "value_frame",
+            "plane": "Plane C · Narrative & Framing",
+            "label_name": "Primary Human Value Frame (F0–F5)",
+            "description": "Core emotional or practical value appeal (Potential Energy / UCCMST).",
+            "options": frame_options,
+        },
+        {
+            "dimension_id": "target_audience",
+            "plane": "Plane C · Audience Psychographics",
+            "label_name": "Target Audience Segment Tier (A1–A4)",
+            "description": "Audience psychographic segment best aligned with the video's tone and framing.",
+            "options": audience_options,
+        },
+        {
+            "dimension_id": "tone_balance",
+            "plane": "Plane C · Narrative & Framing",
+            "label_name": "Tone & Solutions Balance",
+            "description": "Balance between alarm/risk framing, normalised everyday cues, and agency/solutions.",
+            "options": tone_options,
+        },
+        {
+            "dimension_id": "brainprint_level",
+            "plane": "Plane C · Impact Measurement",
+            "label_name": "Brainprint Impact Level (L1–L4)",
+            "description": "Expected sphere of audience influence from individual awareness to systemic structures.",
+            "options": brainprint_options,
+        },
+    ]
+
+
+def _extract_token_confidences(response: Any) -> Tuple[Optional[float], Dict[str, float]]:
+    """Extract linear token probabilities from Gemini LogprobsResult when available."""
+    try:
+        candidates = getattr(response, "candidates", None) or []
+        if not candidates:
+            return None, {}
+        lp_res = getattr(candidates[0], "logprobs_result", None)
+        if not lp_res:
+            return None, {}
+        chosen = getattr(lp_res, "chosen_candidates", None) or []
+        if not chosen:
+            return None, {}
+
+        log_probs = [
+            float(c.log_probability)
+            for c in chosen
+            if getattr(c, "log_probability", None) is not None
+        ]
+        avg_prob = round(math.exp(sum(log_probs) / len(log_probs)), 4) if log_probs else None
+
+        # Reconstruct full text with character spans -> token linear probability
+        token_spans: List[Tuple[int, int, float]] = []
+        cursor = 0
+        full_pieces: List[str] = []
+        for c in chosen:
+            tok = getattr(c, "token", "") or ""
+            lp = getattr(c, "log_probability", None)
+            p = math.exp(float(lp)) if lp is not None else 1.0
+            start = cursor
+            cursor += len(tok)
+            token_spans.append((start, cursor, p))
+            full_pieces.append(tok)
+        reconstructed = "".join(full_pieces)
+
+        # Find quoted `"code": "<VALUE>"` occurrences and compute geometric mean token probability
+        code_probs: Dict[str, float] = {}
+        for m in re.finditer(r'"code"\s*:\s*"([^"]+)"', reconstructed):
+            val_str = m.group(1)
+            v_start, v_end = m.span(1)
+            overlapping = [
+                p for (s, e, p) in token_spans
+                if e > v_start and s < v_end
+            ]
+            if overlapping and val_str not in code_probs:
+                geom = math.exp(sum(math.log(max(1e-6, p)) for p in overlapping) / len(overlapping))
+                code_probs[val_str] = round(min(0.999, max(0.001, geom)), 4)
+
+        return avg_prob, code_probs
+    except Exception:
+        return None, {}
+
+
+def _normalize_hitl_candidates_list(
+    raw_candidates: List[Dict[str, Any]],
+    valid_options: List[Dict[str, str]],
+    token_code_probs: Dict[str, float],
+) -> Tuple[List[Dict[str, Any]], float, bool]:
+    """Ensure exactly 3 distinct, valid, probability-calibrated candidates sorted descending."""
+    option_map = {opt["code"]: opt["title"] for opt in valid_options}
+    lower_lookup = {opt["code"].lower(): opt["code"] for opt in valid_options}
+
+    cleaned: List[Dict[str, Any]] = []
+    used_codes = set()
+
+    for raw in (raw_candidates or []):
+        raw_code = str(raw.get("code", "")).strip()
+        canonical_code = None
+        if raw_code in option_map:
+            canonical_code = raw_code
+        elif raw_code.lower() in lower_lookup:
+            canonical_code = lower_lookup[raw_code.lower()]
+        else:
+            # Fuzzy prefix match (e.g., "T01 - Electricity" -> "T01", "D2_Incidental" -> "D2")
+            prefix = raw_code.split(" ")[0].split("—")[0].split("_")[0].strip()
+            if prefix in option_map:
+                canonical_code = prefix
+            else:
+                for opt_code in option_map:
+                    if opt_code.lower().startswith(raw_code.lower()) or raw_code.lower().startswith(opt_code.lower()):
+                        canonical_code = opt_code
+                        break
+
+        if not canonical_code or canonical_code in used_codes:
+            continue
+
+        used_codes.add(canonical_code)
+        try:
+            prob = float(raw.get("probability", 0.0))
+            if prob > 1.0:
+                prob = prob / 100.0
+        except (TypeError, ValueError):
+            prob = 0.1
+
+        prob = max(0.01, min(0.99, prob))
+        timestamps = [str(ts).strip() for ts in (raw.get("timestamps") or []) if str(ts).strip()]
+
+        cleaned.append({
+            "code": canonical_code,
+            "title": option_map[canonical_code],
+            "probability": prob,
+            "token_confidence": token_code_probs.get(canonical_code),
+            "rationale": str(raw.get("rationale") or raw.get("reasoning") or "Plausible taxonomy candidate based on video context.").strip(),
+            "visual_cue": str(raw.get("visual_cue") or "").strip(),
+            "audio_cue": str(raw.get("audio_cue") or "").strip(),
+            "timestamps": timestamps[:4],
+        })
+        if len(cleaned) == 3:
+            break
+
+    # Backfill from remaining valid options if fewer than 3 distinct candidates were returned
+    fallback_probs = [0.68, 0.20, 0.08]
+    for opt in valid_options:
+        if len(cleaned) >= 3:
+            break
+        if opt["code"] not in used_codes:
+            idx = len(cleaned)
+            used_codes.add(opt["code"])
+            cleaned.append({
+                "code": opt["code"],
+                "title": opt["title"],
+                "probability": fallback_probs[idx] if idx == 0 else 0.03,
+                "token_confidence": token_code_probs.get(opt["code"]),
+                "rationale": "Low-probability alternative candidate from controlled vocabulary.",
+                "visual_cue": "",
+                "audio_cue": "",
+                "timestamps": [],
+            })
+
+    # Calibrate so sum of Top-3 <= 1.0 (preserving residual mass when sum < 1.0, normalizing if > 1.0)
+    total_p = sum(c["probability"] for c in cleaned)
+    if total_p > 1.0 or total_p < 0.15:
+        scale = 1.0 / total_p if total_p > 0 else 1.0
+        for c in cleaned:
+            c["probability"] = c["probability"] * scale
+
+    cleaned.sort(key=lambda x: x["probability"], reverse=True)
+
+    # Round cleanly while ensuring sum <= 1.0
+    running = 0.0
+    for idx, c in enumerate(cleaned):
+        c["rank"] = idx + 1
+        p_rounded = round(min(1.0 - running, max(0.005, c["probability"])), 4)
+        running += p_rounded
+        c["probability"] = p_rounded
+        c["probability_pct"] = round(p_rounded * 100.0, 1)
+
+    p1 = cleaned[0]["probability"] if cleaned else 0.0
+    p2 = cleaned[1]["probability"] if len(cleaned) > 1 else 0.0
+    margin = round(p1 - p2, 4)
+    needs_attention = (p1 < 0.55) or (margin < 0.15)
+    return cleaned, margin, needs_attention
+
+
+def _normalize_hitl_payload(
+    raw_json: Dict[str, Any],
+    spec_list: List[Dict[str, Any]],
+    avg_token_prob: Optional[float],
+    token_code_probs: Dict[str, float],
+) -> Dict[str, Any]:
+    """Validate and enrich the VLM Top-3 multi-candidate labeling response."""
+    raw_dims_by_id: Dict[str, Dict[str, Any]] = {}
+    for item in (raw_json.get("label_dimensions") or []):
+        did = item.get("dimension_id")
+        if did:
+            raw_dims_by_id[did] = item
+
+    normalized_dims: List[Dict[str, Any]] = []
+    close_calls_count = 0
+
+    for spec in spec_list:
+        did = spec["dimension_id"]
+        raw_dim = raw_dims_by_id.get(did, {})
+        candidates, margin, needs_attention = _normalize_hitl_candidates_list(
+            raw_dim.get("candidates") or [],
+            spec["options"],
+            token_code_probs,
+        )
+        if needs_attention:
+            close_calls_count += 1
+
+        residual_pct = round(max(0.0, 100.0 - sum(c["probability_pct"] for c in candidates)), 1)
+        normalized_dims.append({
+            "dimension_id": did,
+            "plane": spec["plane"],
+            "label_name": spec["label_name"],
+            "description": spec["description"],
+            "candidates": candidates,
+            "recommended_code": candidates[0]["code"],
+            "top1_probability_pct": candidates[0]["probability_pct"],
+            "margin_pct": round(margin * 100.0, 1),
+            "residual_other_pct": residual_pct,
+            "needs_attention": needs_attention,
+            "all_options": spec["options"],
+        })
+
+    # Normalize timestamped scene segments (each scene also has Top-3 topic candidates)
+    topic_options = spec_list[0]["options"]
+    normalized_scenes: List[Dict[str, Any]] = []
+    for idx, sc in enumerate((raw_json.get("scene_segments") or [])[:8]):
+        sc_cands, sc_margin, sc_attn = _normalize_hitl_candidates_list(
+            sc.get("candidates") or [],
+            topic_options,
+            token_code_probs,
+        )
+        normalized_scenes.append({
+            "scene_id": f"scene_{idx + 1}",
+            "timestamp_start": str(sc.get("timestamp_start") or "00:00").strip(),
+            "timestamp_end": str(sc.get("timestamp_end") or sc.get("timestamp_start") or "00:10").strip(),
+            "scene_summary": str(sc.get("scene_summary") or "Video segment").strip(),
+            "modality": str(sc.get("modality") or "MULTIMODAL_BOTH").strip(),
+            "candidates": sc_cands,
+            "recommended_code": sc_cands[0]["code"],
+            "margin_pct": round(sc_margin * 100.0, 1),
+            "needs_attention": sc_attn,
+        })
+
+    raw_json["label_dimensions"] = normalized_dims
+    raw_json["scene_segments"] = normalized_scenes
+    raw_json["probability_calibration"] = {
+        "method": (
+            "Gemini VLM Multimodal Posterior + API Token Logprobs"
+            if avg_token_prob is not None
+            else "Gemini VLM Calibrated Multimodal Posterior"
+        ),
+        "logprobs_available": avg_token_prob is not None,
+        "mean_token_confidence": avg_token_prob,
+        "close_calls_count": close_calls_count,
+        "total_dimensions": len(normalized_dims),
+    }
+    return raw_json
+
+
+def generate_hitl_candidates_with_gemini(
+    video_id: str,
+    title: str,
+    transcript: List[Dict[str, Any]],
+    mode: str = "multimodal",
+) -> Dict[str, Any]:
+    """
+    Run Gemini VLM to generate Top-3 ranked candidate labels + calibrated probabilities
+    across all 10 taxonomy dimensions and key timestamped video scenes for Human-in-the-Loop review.
+    """
+    client = genai.Client()
+    taxonomy = load_master_taxonomy()
+    spec_list = build_hitl_dimensions_spec(taxonomy)
+
+    if not title or title == "YouTube Video":
+        title = fetch_youtube_title(video_id)
+
+    formatted_transcript_lines = []
+    for item in transcript:
+        ts_start = format_timestamp(item["start"])
+        ts_end = format_timestamp(item["start"] + item.get("duration", 0.0))
+        formatted_transcript_lines.append(f"[{ts_start} - {ts_end}] {item['text']}")
+    full_transcript_str = "\n".join(formatted_transcript_lines)
+
+    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode)
+
+    compact_specs_for_prompt = [
+        {
+            "dimension_id": s["dimension_id"],
+            "label_name": s["label_name"],
+            "description": s["description"],
+            "allowed_codes": [o["code"] for o in s["options"]],
+        }
+        for s in spec_list
+    ]
+
+    prompt = f"""You are a calibrated Vision-Language Model (VLM) Data Labeling Assistant for a Human-in-the-Loop (HITL) annotation studio using the Unified Climate Content & Media Sustainability Taxonomy (UCCMST v1.0) and BAFTA albert CAP standards.
+
+VIDEO METADATA:
+- Title: "{title}"
+- YouTube ID: {video_id}
+- VLM Input Mode: {media_status_msg}
+
+CONTROLLED LABEL DIMENSIONS & ALLOWED CODES (10 DIMENSIONS):
+{json.dumps(compact_specs_for_prompt, indent=2)}
+
+REFERENCE TOPIC DEFINITIONS (T01-T20):
+{json.dumps(taxonomy['facets']['thematic_topics'], indent=2)}
+
+TIMESTAMPED SPOKEN TRANSCRIPT:
+{full_transcript_str}
+
+YOUR TASK FOR HUMAN-IN-THE-LOOP DATA LABELING:
+1. Inspect BOTH visual video frames (on-screen text, props, solar panels, EVs, charts, B-roll, natural settings) AND spoken audio/transcript.
+2. For EVERY ONE of the 10 `dimension_id` entries in CONTROLLED LABEL DIMENSIONS:
+   - Output EXACTLY 3 distinct candidate labels (`candidates` array of length 3) chosen strictly from that dimension's `allowed_codes`, ordered from highest probability (#1 most relevant) to #3.
+   - Estimate a well-calibrated posterior `probability` between 0.01 and 0.99 for each candidate such that `p1 >= p2 >= p3` and `p1 + p2 + p3 <= 1.0` (do NOT lazily output the same numbers for every dimension; reflect genuine visual/audio certainty vs ambiguity!).
+   - Provide a concise `rationale` explaining why a human annotator might pick this candidate, plus `visual_cue`, `audio_cue`, and `timestamps` (e.g. ["00:15 - 00:32"]) where observed.
+   - Note: If the video has zero climate/nature content (e.g., pure music video or unrelated entertainment), rank `NONE_D0` / `D0` / `None / Non-Climate Content` #1 with high probability (e.g. 0.90) and list the 2 closest runner-up taxonomy codes with small residual probabilities (e.g. 0.06, 0.03) explaining any faint visual/lyrical overlap.
+3. Also segment up to 5 key timestamped moments (`scene_segments`) in the video where climate/sustainability cues (or notable visual/narrative moments if D0) appear, giving each scene its own Top-3 topic `candidates` (from `primary_topic` allowed_codes) with probabilities so the human reviewer can verify scene-level labels too.
+4. Provide `structural_booleans` (5 boolean checks) and a brief `vlm_executive_summary` for the human reviewer.
+
+RETURN ONLY VALID JSON MATCHING THIS STRUCTURE:
+{{
+  "content_id": "YT_{video_id}",
+  "title": "{title}",
+  "youtube_url": "https://www.youtube.com/watch?v={video_id}",
+  "analysis_mode": "{media_status_msg}",
+  "vlm_executive_summary": "2-sentence overview of visual + audio findings and any ambiguous dimensions needing human judgment.",
+  "structural_booleans": {{
+    "passes_climate_reality_check": true,
+    "explicit_causal_attribution": false,
+    "avoids_unsustainable_normalisation": true,
+    "critiques_unsustainable_behaviour": false,
+    "has_companion_cta_or_multiplatform_hook": false
+  }},
+  "label_dimensions": [
+    {{
+      "dimension_id": "primary_topic",
+      "candidates": [
+        {{
+          "code": "T01",
+          "probability": 0.74,
+          "rationale": "Primary focus on rooftop solar and clean grid electricity.",
+          "visual_cue": "Rooftop solar array and UK grid generation chart at 00:14.",
+          "audio_cue": "Host discusses solar panel installation.",
+          "timestamps": ["00:12 - 00:30"]
+        }},
+        {{
+          "code": "T02",
+          "probability": 0.18,
+          "rationale": "Heat pumps and home insulation are discussed as a strong secondary angle.",
+          "visual_cue": "Exterior shot of residential heat pump unit.",
+          "audio_cue": "Installing a heat pump cuts heating bills.",
+          "timestamps": ["00:45 - 00:51"]
+        }},
+        {{
+          "code": "T13",
+          "probability": 0.06,
+          "rationale": "Clean energy hardware could also be framed as green technology innovation.",
+          "visual_cue": "Smart inverter display.",
+          "audio_cue": "Clean energy transition technology.",
+          "timestamps": ["04:00 - 04:10"]
+        }}
+      ]
+    }}
+  ],
+  "scene_segments": [
+    {{
+      "timestamp_start": "00:12",
+      "timestamp_end": "00:30",
+      "modality": "MULTIMODAL_BOTH",
+      "scene_summary": "Opening segment introducing renewable solar electricity.",
+      "candidates": [
+        {{"code": "T01", "probability": 0.85, "rationale": "Direct solar electricity focus."}},
+        {{"code": "T13", "probability": 0.10, "rationale": "Solar tech hardware."}},
+        {{"code": "T12", "probability": 0.04, "rationale": "Energy transition economy."}}
+      ]
+    }}
+  ]
+}}
+"""
+
+    contents: List[Any] = [prompt]
+    if multimodal_part is not None:
+        contents = [multimodal_part, prompt]
+
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    last_error: Optional[Exception] = None
+
+    for target_model in models_to_try:
+        for attempt in range(3):
+            try:
+                print(f"[HITL VLM] Calling Gemini ({target_model}) in {mode.upper()} mode (Attempt {attempt + 1})...", flush=True)
+                response = None
+                # First try with token logprobs enabled for hardware-level probability calibration
+                try:
+                    response = client.models.generate_content(
+                        model=target_model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            temperature=0.2,
+                            response_mime_type="application/json",
+                            response_logprobs=True,
+                            logprobs=3,
+                        ),
+                    )
+                except Exception as lp_err:
+                    # Multimodal video endpoints may reject response_logprobs; immediately run standard JSON config
+                    if "logprob" in str(lp_err).lower() or "400" in str(lp_err) or "invalid" in str(lp_err).lower():
+                        response = client.models.generate_content(
+                            model=target_model,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                temperature=0.2,
+                                response_mime_type="application/json",
+                            ),
+                        )
+                    else:
+                        raise lp_err
+
+                raw_json = json.loads(response.text)
+                raw_json["vlm_model"] = target_model
+                avg_token_prob, token_code_probs = _extract_token_confidences(response)
+                return _normalize_hitl_payload(raw_json, spec_list, avg_token_prob, token_code_probs)
+            except Exception as e:
+                print(f"[HITL VLM] Attempt {attempt + 1} with {target_model} failed: {e}", flush=True)
+                last_error = e
+                time.sleep(2 * (attempt + 1))
+
+    raise RuntimeError(f"All Gemini VLM attempts failed: {last_error}")
+
+
+def load_hitl_dataset() -> List[Dict[str, Any]]:
+    """Load human-verified ground-truth records from disk."""
+    if not os.path.isfile(HITL_DATASET_PATH):
+        return []
+    try:
+        with open(HITL_DATASET_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Persist a Human-in-the-Loop approved video annotation record, generating both:
+      - Full HITL audit metadata (VLM Top-3 candidates, probabilities, human choice, VLM agreement rate)
+      - Canonical UCCMST v1.0 schema record (`coding_provenance = SRC_VERIFIED_HYBRID`)
+    """
+    records = load_hitl_dataset()
+    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    video_id = str(submission.get("video_id") or "").strip()
+    content_id = submission.get("content_id") or f"YT_{video_id}"
+    record_id = submission.get("record_id") or f"HITL_{video_id}_{uuid.uuid4().hex[:6]}"
+
+    decisions: Dict[str, Any] = submission.get("decisions") or {}
+    scene_decisions: List[Dict[str, Any]] = submission.get("scene_decisions") or []
+    structural_checks: Dict[str, bool] = submission.get("structural_booleans") or {
+        "passes_climate_reality_check": False,
+        "explicit_causal_attribution": False,
+        "avoids_unsustainable_normalisation": True,
+        "critiques_unsustainable_behaviour": False,
+        "has_companion_cta_or_multiplatform_hook": False,
+    }
+
+    total_dims = len(decisions)
+    agreed_top1 = sum(1 for d in decisions.values() if d.get("selected_rank") == 1)
+    agreement_pct = round((agreed_top1 / total_dims) * 100.0, 1) if total_dims > 0 else 100.0
+
+    def chosen_code(dim_key: str, default_val: str) -> str:
+        return str((decisions.get(dim_key) or {}).get("selected_code") or default_val)
+
+    p_topic = chosen_code("primary_topic", "NONE_D0")
+    s_topic = chosen_code("secondary_topic", "NONE")
+    topic_codes = [c for c in [p_topic, s_topic] if c.startswith("T") and len(c) == 3]
+    # Deduplicate while preserving order
+    topic_codes = list(dict.fromkeys(topic_codes))
+
+    depth_code = chosen_code("integration_depth", "D0")
+    vertical_code = chosen_code("media_vertical", "Unscripted_Screen")
+    editorial_code = chosen_code("editorial_type", "Explainer_QA")
+    intent_code = "Education_Campaign_First" if depth_code in ("D3", "D4") else "Entertainment_First"
+    v_frame = chosen_code("value_frame", "F1_Love_Protection_Place")
+    aud_tier = chosen_code("target_audience", "A2_Mainstream_Pragmatic")
+    tone_code = chosen_code("tone_balance", "Matter_Of_Fact_Normalised")
+    bp_code = chosen_code("brainprint_level", "L2_Individual_Behaviours")
+
+    uccmst_schema_record = {
+        "content_id": content_id,
+        "title": submission.get("title") or f"YouTube ({video_id})",
+        "plane_a_container_and_footprint": {
+            "media_vertical": vertical_code,
+            "content_format": "Video_Longform_YouTube",
+            "editorial_type": editorial_code,
+            "intervention_intent": intent_code,
+            "distribution_channels": ["Video_Longform_YouTube"],
+            "coding_provenance": "SRC_VERIFIED_HYBRID",
+        },
+        "plane_b_objective_content_core": {
+            "integration_depth": depth_code,
+            "structural_checks": {
+                "passes_climate_reality_check": bool(structural_checks.get("passes_climate_reality_check", False)),
+                "explicit_causal_attribution": bool(structural_checks.get("explicit_causal_attribution", False)),
+                "avoids_unsustainable_normalisation": bool(structural_checks.get("avoids_unsustainable_normalisation", True)),
+                "critiques_unsustainable_behaviour": bool(structural_checks.get("critiques_unsustainable_behaviour", False)),
+                "has_companion_cta_or_multiplatform_hook": bool(structural_checks.get("has_companion_cta_or_multiplatform_hook", False)),
+            },
+            "thematic_topic_codes": topic_codes,
+            "bafta_cap_14_category": chosen_code("bafta_cap_category", "None / Non-Climate Content"),
+        },
+        "plane_c_strategy_and_impact": {
+            "value_frames": [v_frame] if v_frame != "F0_None_Neutral" else [],
+            "tone_balance": tone_code,
+            "target_audience_tiers": [aud_tier],
+            "target_brainprint_levels": [bp_code],
+        },
+    }
+
+    stored_entry = {
+        "record_id": record_id,
+        "approved_at_utc": now_iso,
+        "video_id": video_id,
+        "content_id": content_id,
+        "title": submission.get("title") or f"YouTube ({video_id})",
+        "youtube_url": submission.get("youtube_url") or f"https://www.youtube.com/watch?v={video_id}",
+        "vlm_model": submission.get("vlm_model") or "gemini-2.5-flash",
+        "analysis_mode": submission.get("analysis_mode") or "Full Multimodal VLM",
+        "annotator_name": str(submission.get("annotator_name") or "Human Reviewer").strip() or "Human Reviewer",
+        "reviewer_notes": str(submission.get("reviewer_notes") or "").strip(),
+        "vlm_top1_agreement_pct": agreement_pct,
+        "agreed_top1_count": agreed_top1,
+        "total_dimensions": total_dims,
+        "decisions": decisions,
+        "scene_decisions": scene_decisions,
+        "uccmst_verified_record": uccmst_schema_record,
+    }
+
+    # Update existing record if editing same record_id, else prepend newest first
+    updated = False
+    for i, existing in enumerate(records):
+        if existing.get("record_id") == record_id:
+            records[i] = stored_entry
+            updated = True
+            break
+    if not updated:
+        records.insert(0, stored_entry)
+
+    with open(HITL_DATASET_PATH, "w", encoding="utf-8") as f:
+        json.dump(records, f, indent=2, ensure_ascii=False)
+
+    return stored_entry
+
+
+def delete_hitl_record(record_id: str) -> bool:
+    """Remove a saved HITL ground-truth record by record_id."""
+    records = load_hitl_dataset()
+    filtered = [r for r in records if r.get("record_id") != record_id]
+    if len(filtered) == len(records):
+        return False
+    with open(HITL_DATASET_PATH, "w", encoding="utf-8") as f:
+        json.dump(filtered, f, indent=2, ensure_ascii=False)
+    return True
 
 def generate_html_report(data: Dict[str, Any], output_path: str):
     video_id = data.get("content_id", "").replace("YT_", "")

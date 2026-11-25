@@ -28,6 +28,7 @@ scratch/
 # Generated analysis outputs & temporary downloaded media
 youtube_label_result.json
 youtube_label_report.html
+hitl_ground_truth_dataset.json
 yt_downloads/
 *.mp4
 *.webm
