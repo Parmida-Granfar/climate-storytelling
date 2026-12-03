@@ -29,7 +29,9 @@ scratch/
 youtube_label_result.json
 youtube_label_report.html
 hitl_ground_truth_dataset.json
+analyzed_videos_history.json
 yt_downloads/
+uploads/
 *.mp4
 *.webm
 *.mkv

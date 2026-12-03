@@ -54,6 +54,54 @@ _load_local_dotenv()
 TAXONOMY_PATH = os.path.join(BASE_DIR, "unified_climate_taxonomy.json")
 SCHEMA_PATH = os.path.join(BASE_DIR, "taxonomy_coding_schema.json")
 HITL_DATASET_PATH = os.path.join(BASE_DIR, "hitl_ground_truth_dataset.json")
+HISTORY_PATH = os.path.join(BASE_DIR, "analyzed_videos_history.json")
+
+
+def load_analysis_history() -> List[Dict[str, Any]]:
+    """Load real analyzed video results persisted on disk (no synthetic demo data)."""
+    items: List[Dict[str, Any]] = []
+    if os.path.isfile(HISTORY_PATH):
+        try:
+            with open(HISTORY_PATH, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+                if isinstance(raw, list):
+                    items = raw
+        except Exception:
+            items = []
+
+    latest_path = os.path.join(BASE_DIR, "youtube_label_result.json")
+    if os.path.isfile(latest_path):
+        try:
+            with open(latest_path, "r", encoding="utf-8") as f:
+                latest_item = json.load(f)
+            if isinstance(latest_item, dict) and latest_item.get("content_id"):
+                cid = latest_item["content_id"]
+                if not any(x.get("content_id") == cid for x in items):
+                    items.insert(0, latest_item)
+        except Exception:
+            pass
+    return items
+
+
+def save_to_analysis_history(result_json: Dict[str, Any]) -> None:
+    """Persist a real analyzed video payload to history and youtube_label_result.json."""
+    if not isinstance(result_json, dict) or not result_json.get("content_id"):
+        return
+    cid = result_json["content_id"]
+    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    result_json.setdefault("analyzed_at_utc", now_iso)
+
+    items = load_analysis_history()
+    filtered = [x for x in items if x.get("content_id") != cid]
+    filtered.insert(0, result_json)
+    filtered = filtered[:30]
+
+    with open(HISTORY_PATH, "w", encoding="utf-8") as f:
+        json.dump(filtered, f, indent=2, ensure_ascii=False)
+
+    latest_path = os.path.join(BASE_DIR, "youtube_label_result.json")
+    with open(latest_path, "w", encoding="utf-8") as f:
+        json.dump(result_json, f, indent=2, ensure_ascii=False)
 
 # In-memory cache of active Gemini Files API uploads keyed by video_id
 _UPLOADED_MEDIA_CACHE: Dict[str, Any] = {}
@@ -238,6 +286,72 @@ def format_timestamp(seconds: float) -> str:
         return f"{hours:02d}:{rem_mins:02d}:{rem_secs:02d}"
     return f"{rem_mins:02d}:{rem_secs:02d}"
 
+def _norm_words(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9' ]+", " ", str(text or "").lower()).replace("'", "").split())
+
+
+def align_occurrences_to_transcript(occurrences: List[Dict[str, Any]], transcript: List[Dict[str, Any]]) -> int:
+    """Correct Gemini's timestamps using the real captions.
+
+    Gemini sometimes places a moment at the wrong time (minutes off on long videos). When an
+    occurrence quotes speech (transcript_text), find where that quote is actually spoken in the
+    timestamped captions and move timestamp_start/end there. Occurrences without a quote, or whose
+    quote can't be found, are left unchanged. Returns how many occurrences were corrected.
+    """
+    if not transcript or not occurrences:
+        return 0
+    segs = [(float(c.get("start", 0.0)), _norm_words(c.get("text", ""))) for c in transcript]
+    windows = [" ".join(t for _, t in segs[i:i + 4]) for i in range(len(segs))]
+
+    corrected = 0
+    for occ in occurrences:
+        words = _norm_words(occ.get("transcript_text", "")).split()
+        if len(words) < 4:
+            continue
+        hits: List[int] = []
+        for n in (8, 6, 4):  # longest phrase first; fall back to shorter openings
+            key = " ".join(words[:n])
+            hits = [i for i, w in enumerate(windows) if key in w]
+            if hits:
+                break
+        if not hits:
+            continue
+        # The last window in each run of consecutive hits starts at the segment where the quote begins.
+        starts = [segs[i][0] for k, i in enumerate(hits) if k == len(hits) - 1 or hits[k + 1] != i + 1]
+        claimed = _parse_ts_seconds(occ.get("timestamp_start", "00:00"))
+        actual = min(starts, key=lambda st: abs(st - claimed))
+        if abs(actual - claimed) <= 2:
+            continue
+        claimed_end = _parse_ts_seconds(occ.get("timestamp_end") or occ.get("timestamp_start", "00:00"))
+        span = min(60.0, max(3.0, claimed_end - claimed))
+        occ["timestamp_corrected_from"] = occ.get("timestamp_start")
+        occ["timestamp_start"] = format_timestamp(actual)
+        occ["timestamp_end"] = format_timestamp(actual + span)
+        corrected += 1
+    return corrected
+
+
+def align_result_to_transcript(result_json: Dict[str, Any], transcript: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Apply align_occurrences_to_transcript to every topic and refresh the matrix timestamp lists."""
+    core = result_json.get("plane_b_objective_content_core") or {}
+    total = 0
+    for t_item in core.get("topics_appearance_timeline") or []:
+        occs = t_item.get("occurrences") or []
+        n = align_occurrences_to_transcript(occs, transcript)
+        if n:
+            total += n
+            occs.sort(key=lambda o: _parse_ts_seconds(o.get("timestamp_start", "00:00")))
+            for m_item in result_json.get("contextual_search_matrix") or []:
+                if m_item.get("code") == t_item.get("code"):
+                    m_item["timestamps"] = [
+                        f"{o.get('timestamp_start', '00:00')} - {o.get('timestamp_end', o.get('timestamp_start', '00:00'))}"
+                        for o in occs
+                    ]
+    if total:
+        print(f"Corrected {total} Gemini timestamp(s) using the video captions.", flush=True)
+    return result_json
+
+
 def fetch_transcript_yt_dlp(video_id: str) -> List[Dict[str, Any]]:
     """Fallback transcript fetcher using yt-dlp subtitle extraction."""
     cmd = [
@@ -343,9 +457,15 @@ def download_youtube_video_media(video_id: str) -> str:
         print(f"yt-dlp local download unavailable ({proc.stderr[:180]}). Will use direct Gemini YouTube URI multimodal input.", flush=True)
         return ""
 
-def _prepare_multimodal_part(client: genai.Client, video_id: str, mode: str) -> Tuple[Optional[Any], str]:
-    """Prepare and cache multimodal video part (Gemini Files API or native YouTube URI fallback)."""
-    if mode != "multimodal":
+def _prepare_multimodal_part(
+    client: genai.Client, video_id: str, mode: str, media_path: Optional[str] = None
+) -> Tuple[Optional[Any], str]:
+    """Prepare and cache multimodal video part (Gemini Files API or native YouTube URI fallback).
+
+    When media_path is given (a video file uploaded by the user), that file is sent to Gemini
+    instead of downloading from YouTube, and there is no YouTube fallback.
+    """
+    if mode != "multimodal" and not media_path:
         return None, "Transcript Only (Text/Speech VLM Mode)"
 
     cached_file = _UPLOADED_MEDIA_CACHE.get(video_id)
@@ -358,7 +478,7 @@ def _prepare_multimodal_part(client: genai.Client, video_id: str, mode: str) -> 
         except Exception:
             _UPLOADED_MEDIA_CACHE.pop(video_id, None)
 
-    media_file_path = download_youtube_video_media(video_id)
+    media_file_path = media_path or download_youtube_video_media(video_id)
     if media_file_path and os.path.exists(media_file_path):
         print(f"Uploading media file to Gemini Files API: {media_file_path}...", flush=True)
         uploaded_file = client.files.upload(file=media_file_path)
@@ -373,7 +493,11 @@ def _prepare_multimodal_part(client: genai.Client, video_id: str, mode: str) -> 
             print("Gemini File API processing ACTIVE!", flush=True)
             return uploaded_file, "Full Multimodal VLM Active (Video Frames + Visual Slides/Charts + Audio)"
         else:
+            if media_path:
+                raise RuntimeError(f"Gemini could not process the uploaded video (state: {uploaded_file.state.name}).")
             print(f"File processing state {uploaded_file.state.name}; falling back to direct YouTube URI.", flush=True)
+    elif media_path:
+        raise RuntimeError("Uploaded video file not found on the server.")
 
     yt_part = types.Part.from_uri(
         file_uri=f"https://www.youtube.com/watch?v={video_id}",
@@ -382,161 +506,443 @@ def _prepare_multimodal_part(client: genai.Client, video_id: str, mode: str) -> 
     print("Using native Gemini YouTube URI multimodal video analysis!", flush=True)
     return yt_part, "Full Multimodal VLM Active (Direct YouTube Video + Visuals + Audio)"
 
-def analyze_video_with_gemini(video_id: str, title: str, transcript: List[Dict[str, Any]], mode: str = "transcript") -> Dict[str, Any]:
-    """Uses Gemini API to reason over video transcript or direct multimodal media for UCCMST v1.0 Contextual Theme Search."""
+# ---------------------------------------------------------------------------
+# Reliable (repeatable) analysis
+# ---------------------------------------------------------------------------
+# Same video in -> same answer out, as far as the model allows:
+#   * fixed generation settings (temperature 0, fixed seed, fixed thinking budget), one model only
+#   * a JSON schema whose enums come from the taxonomy file, so codes can't be invented
+#   * explicit decision rules in the prompt, and no filled-in example values to copy
+#   * counts, airtime, primary/secondary topics and duration computed in code, not by the model
+ANALYSIS_MODEL = "gemini-2.5-flash"
+# Bump whenever the prompt, schema or rules change: saved results with another version get re-analysed.
+ANALYSIS_PIPELINE_VERSION = "2026-11-26.mechanical-rules.v1"
+ANALYSIS_SEED = 20260101
+ANALYSIS_THINKING_BUDGET = 8192
+MAX_OCCURRENCES_PER_TOPIC = 15
+# Optional majority vote: ask Gemini N times (one after another) and keep what most answers agree on.
+# Off by default (1) because it multiplies time and Gemini usage by N; set ANALYSIS_VOTES=3 to enable.
+ANALYSIS_VOTES = max(1, int(os.environ.get("ANALYSIS_VOTES", "1")))
+
+_DEPTH_RULES = """- D4: climate/nature/the transition is THE main subject of the video (the editorial focus, or most of the runtime).
+- D3: a dedicated segment, recurring item or clear sub-story about it, but it is not the main subject.
+- D2: only passing spoken mentions or small practical nudges inside other content.
+- D1: only silent visual presence (props, set dressing, background habits) with no spoken mention.
+- D0: no visual, spoken or contextual reference at all.
+- D-1: uncritically glamorises high-carbon excess or spreads climate misinformation (this overrides the others)."""
+
+_CHECK_RULES = """- passes_climate_reality_check: climate change exists in the video's world AND at least one person on screen/voice acknowledges it.
+- explicit_causal_attribution: explicitly links weather, fossil fuels, impacts or solutions to climate change / emissions.
+- avoids_unsustainable_normalisation: does NOT present high-carbon excess (frequent flying, big cars, overconsumption) as normal or aspirational. True when such content is simply absent.
+- critiques_unsustainable_behaviour: actively questions, criticises or satirises wasteful or high-carbon behaviour, or polluters.
+- has_companion_cta_or_multiplatform_hook: gives viewers a call to action, link, QR code, resource or follow-up."""
+
+
+def _taxonomy_enums(taxonomy: Dict[str, Any]) -> Dict[str, List[str]]:
+    f = taxonomy["facets"]
+    return {
+        "topic_codes": [t["code"] for t in f["thematic_topics"]],
+        "depth": [l["code"] for l in f["integration_depth"]["levels"]],
+        "media_vertical": f["container"]["media_verticals"],
+        "editorial_type": f["container"]["editorial_types"],
+        "intervention_intent": [i["code"] for i in f["container"]["intervention_intents"]],
+        "temporal_horizon": f["narrative_mechanics"]["temporal_horizons"],
+        "hero_agency_mode": f["narrative_mechanics"]["systemic_modes"],
+        "value_frame": ["F0_None_Neutral"] + [v["code"] for v in f["framing_and_lexicon"]["value_frames"]],
+        "lexicon_tier": list(f["framing_and_lexicon"]["lexicon_tiers"].keys()),
+        "audience": [a["code"] for a in f["audience_alignment"]["macro_tiers"]],
+        "brainprint": f["impact_measurement"]["brainprint_outcome_levels"],
+        "checks": f["integration_depth"]["structural_booleans"],
+    }
+
+
+def _analysis_json_schema(taxonomy: Dict[str, Any]) -> Dict[str, Any]:
+    e = _taxonomy_enums(taxonomy)
+    s = lambda: {"type": "string"}
+    enum = lambda vals: {"type": "string", "enum": vals}
+    occurrence = {
+        "type": "object",
+        "properties": {
+            "timestamp_start": s(),
+            "timestamp_end": s(),
+            "modality": enum(["VISUAL_ONLY", "AUDIO_ONLY", "MULTIMODAL_BOTH"]),
+            "transcript_text": s(),
+            "visual_note": s(),
+            "matched_cue": s(),
+        },
+        "required": ["timestamp_start", "timestamp_end", "modality", "transcript_text", "visual_note", "matched_cue"],
+    }
+    topic = {
+        "type": "object",
+        "properties": {
+            "code": enum(e["topic_codes"]),
+            "status": enum(["PRESENT", "ABSENT"]),
+            "confidence": enum(["HIGH", "MEDIUM", "LOW"]),
+            "reasoning": s(),
+            "visual_evidence": s(),
+            "audio_evidence": s(),
+            "occurrences": {"type": "array", "items": occurrence},
+        },
+        "required": ["code", "status", "confidence", "reasoning", "visual_evidence", "audio_evidence", "occurrences"],
+    }
+    return {
+        "type": "object",
+        "properties": {
+            "topics": {"type": "array", "items": topic},
+            "integration_depth_level": enum(e["depth"]),
+            "structural_booleans": {
+                "type": "object",
+                "properties": {k: {"type": "boolean"} for k in e["checks"]},
+                "required": e["checks"],
+            },
+            "media_vertical": enum(e["media_vertical"]),
+            "editorial_type": enum(e["editorial_type"]),
+            "intervention_intent": enum(e["intervention_intent"]),
+            "temporal_horizon": enum(e["temporal_horizon"]),
+            "hero_agency_mode": enum(e["hero_agency_mode"]),
+            "primary_value_frame": enum(e["value_frame"]),
+            "lexicon_tier": enum(e["lexicon_tier"]),
+            "primary_target_audience": enum(e["audience"]),
+            "brainprint_impact_level": enum(e["brainprint"]),
+        },
+        "required": [
+            "topics", "integration_depth_level", "structural_booleans", "media_vertical", "editorial_type",
+            "intervention_intent", "temporal_horizon", "hero_agency_mode", "primary_value_frame",
+            "lexicon_tier", "primary_target_audience", "brainprint_impact_level",
+        ],
+    }
+
+
+def _build_reliable_prompt(taxonomy: Dict[str, Any], title: str, transcript_str: str, media_status_msg: str) -> str:
+    f = taxonomy["facets"]
+    topics = "\n".join(
+        f"- {t['code']} | Domain: {t['l1_domain']} | Topic: {t['name']} | Subtopic keywords: {', '.join(t.get('l3_cues_and_keywords', []))}"
+        for t in f["thematic_topics"]
+    )
+    frames = "\n".join(f"- {v['code']}: {v['label']}" for v in f["framing_and_lexicon"]["value_frames"])
+    lexicon = "\n".join(f"- {k}: e.g. {', '.join(v[:6])}" for k, v in f["framing_and_lexicon"]["lexicon_tiers"].items())
+    return f"""You are a careful, consistent climate-content coder. Code the video "{title}" against the taxonomy below.
+Input: {media_status_msg}. Work only from what is actually in the video and transcript. Apply the rules literally so that
+coding the same video again would give the same result.
+
+TAXONOMY — 20 topics (Domain › Topic › Subtopic keywords):
+{topics}
+
+TIMESTAMPED TRANSCRIPT (may be empty for uploaded videos):
+{transcript_str or "(no transcript available — rely on the video's audio and visuals)"}
+
+RULES FOR TOPICS
+1. Return all 20 topics, T01..T20 in order, each exactly once.
+2. A topic is PRESENT if, at least once, one of its subtopic keywords (or a clear synonym / specific example of one) is
+   SPOKEN or clearly SHOWN (on-screen text, chart, object, footage) in the video. This is a mechanical test, not a judgement
+   of how important the topic is: a single passing mention is enough (give it confidence LOW). Otherwise ABSENT with an
+   empty occurrences list. Generic words like "climate change", "global warming" or "environment" count only for T14.
+   Examples: "car exhaust" or "automobile emissions" -> T03; "recycling" written on screen -> T08; "rethink what we buy" -> T09.
+3. One occurrence = one distinct moment. Merge moments about the same topic that are less than 10 seconds apart.
+   List at most {MAX_OCCURRENCES_PER_TOPIC} occurrences per topic (keep the clearest ones).
+4. transcript_text: copy the words EXACTLY as they appear in the transcript (max 25 words), or "" if the moment is visual only.
+   When you quote the transcript, timestamp_start must be that transcript line's start time.
+5. Timestamps are MM:SS (or HH:MM:SS for videos over an hour), measured from the start of the video.
+6. matched_cue: use the topic's subtopic keyword from the list above when one fits; otherwise a short 1–4 word phrase used in the video.
+7. modality: AUDIO_ONLY = only spoken, VISUAL_ONLY = only seen, MULTIMODAL_BOTH = spoken and seen at the same moment.
+8. confidence: HIGH = the topic is discussed or shown for a sustained stretch; MEDIUM = a clear but short moment;
+   LOW = a single passing mention or a brief visual.
+
+RULES FOR VIDEO-LEVEL CODES (choose exactly one allowed value each)
+Integration depth:
+{_DEPTH_RULES}
+Structural checks (true/false):
+{_CHECK_RULES}
+Value frame — pick the appeal the video uses MOST OFTEN; use F0_None_Neutral only if it makes no value appeal at all
+(a purely factual explainer with no appeal to family/place, health, money, independence or enjoyment):
+{frames}
+Lexicon tier (the hardest-to-understand climate wording the video uses without explaining it):
+{lexicon}
+Audience: A1 already-committed activists; A2 mainstream pragmatic; A3 persuadable, cost-conscious middle; A4 sceptical/disengaged.
+Brainprint impact — pick the HIGHEST level the video explicitly asks for or shows: L4 if it calls for policy, law or
+system change; else L3 if it addresses what communities/society normally do; else L2 if it asks viewers to change a
+specific behaviour; else L1 (it only informs or changes how people think).
+Temporal horizon: H0 historical past; H1 present-day justice/accountability; H2 journey and transition; H3 regenerative future; H4 dystopian warning.
+Hero/agency mode: M0 everyday practitioner/host; M1 revolutionary outsider; M2 evolutionary insider; M3 restorative steward; M4 reformative civic adaptor.
+
+Return only JSON that matches the provided schema."""
+
+
+def _probe_duration_seconds(path: Optional[str]) -> Optional[float]:
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30,
+        ).stdout.strip()
+        return float(out) if out else None
+    except Exception:
+        return None
+
+
+def _rank_topics(timeline: List[Dict[str, Any]]) -> Tuple[str, List[str]]:
+    """Primary = most airtime; secondary = next topics with at least 2 moments (max 3). Deterministic."""
+    ranked = sorted(timeline, key=lambda t: (-t["total_duration_seconds"], -t["frequency_count"], t["code"]))
+    primary = ranked[0]["code"] if ranked else "None_Found"
+    secondary = [t["code"] for t in ranked[1:] if t["frequency_count"] >= 2][:3]
+    return primary, secondary
+
+
+_VOTED_FIELDS = [
+    ("plane_b_objective_content_core", "integration_depth_level"),
+    ("plane_a_container_and_footprint", "media_vertical"),
+    ("plane_a_container_and_footprint", "editorial_type"),
+    ("plane_a_container_and_footprint", "intervention_intent"),
+    ("plane_c_narrative_audience_impact", "temporal_horizon"),
+    ("plane_c_narrative_audience_impact", "hero_agency_mode"),
+    ("plane_c_narrative_audience_impact", "primary_value_frame"),
+    ("plane_c_narrative_audience_impact", "lexicon_tier"),
+    ("plane_c_narrative_audience_impact", "primary_target_audience"),
+    ("plane_c_narrative_audience_impact", "brainprint_impact_level"),
+]
+
+
+def _consensus_result(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Combine several analyses of the same video by majority vote.
+
+    Topics: PRESENT when more than half of the runs found them. Video-level codes and each structural
+    check: the majority value (ties keep the base run's value). Moments and evidence come from the
+    run that agrees most with the others (the "base"), borrowing a topic's moments from another run
+    when the vote adds a topic the base didn't have.
+    """
+    import copy
+    n = len(results)
+    present = [{m["code"] for m in r["contextual_search_matrix"] if m["status"] == "PRESENT"} for r in results]
+    all_codes = set().union(*present)
+    votes = {c: sum(c in s for s in present) for c in all_codes}
+    keep = {c for c, v in votes.items() if v * 2 > n}
+
+    def get(r, plane, key):
+        return (r.get(plane) or {}).get(key)
+
+    def agreement(i):
+        score = sum(len(present[i] & present[j]) - len(present[i] ^ present[j]) for j in range(n) if j != i)
+        score += sum(get(results[i], p, k) == get(results[j], p, k) for j in range(n) if j != i for p, k in _VOTED_FIELDS)
+        return score
+
+    base_idx = max(range(n), key=agreement)
+    base = copy.deepcopy(results[base_idx])
+    core = base["plane_b_objective_content_core"]
+    timeline = {t["code"]: t for t in core["topics_appearance_timeline"]}
+    matrix = {m["code"]: m for m in base["contextual_search_matrix"]}
+
+    for code in list(matrix):
+        if code in keep and code not in timeline:
+            donor = next(r for r in results if any(t["code"] == code for t in r["plane_b_objective_content_core"]["topics_appearance_timeline"]))
+            timeline[code] = copy.deepcopy(next(t for t in donor["plane_b_objective_content_core"]["topics_appearance_timeline"] if t["code"] == code))
+            matrix[code] = copy.deepcopy(next(m for m in donor["contextual_search_matrix"] if m["code"] == code))
+        elif code not in keep and code in timeline:
+            del timeline[code]
+            matrix[code].update({"status": "ABSENT", "modality": "NONE", "timestamps": [], "confidence_score": "NONE"})
+
+    base["contextual_search_matrix"] = [matrix[c] for c in sorted(matrix)]
+    core["topics_appearance_timeline"] = [timeline[c] for c in sorted(timeline)]
+    core["active_topics_count"] = len(timeline)
+    core["primary_canonical_topic"], core["secondary_canonical_topics"] = _rank_topics(core["topics_appearance_timeline"])
+
+    field_agreement = {}
+    for plane, key in _VOTED_FIELDS:
+        vals = [get(r, plane, key) for r in results]
+        best = max(set(vals), key=lambda v: (vals.count(v), v == get(base, plane, key)))
+        base.setdefault(plane, {})[key] = best
+        field_agreement[key] = f"{vals.count(best)}/{n}"
+    checks = core.get("structural_booleans") or {}
+    for key in checks:
+        vals = [bool((r["plane_b_objective_content_core"].get("structural_booleans") or {}).get(key)) for r in results]
+        checks[key] = vals.count(True) * 2 > n
+        field_agreement[key] = f"{max(vals.count(True), vals.count(False))}/{n}"
+
+    base["consensus"] = {
+        "runs": n,
+        "topic_votes": {c: f"{votes[c]}/{n}" for c in sorted(votes)},
+        "field_agreement": field_agreement,
+        "unanimous": all(v in (0, n) for v in votes.values()) and all(a == f"{n}/{n}" for a in field_agreement.values()),
+    }
+    return base
+
+
+def _structured_to_result(
+    raw: Dict[str, Any],
+    taxonomy: Dict[str, Any],
+    video_id: str,
+    title: str,
+    media_status_msg: str,
+    transcript: List[Dict[str, Any]],
+    duration_seconds: Optional[float],
+) -> Dict[str, Any]:
+    """Turn the schema-constrained model output into the dashboard's result format, computing all numbers in code."""
+    topic_meta = {t["code"]: t for t in taxonomy["facets"]["thematic_topics"]}
+    by_code = {t.get("code"): t for t in raw.get("topics") or [] if t.get("code") in topic_meta}
+
+    matrix, timeline = [], []
+    for code, meta in topic_meta.items():
+        t = by_code.get(code) or {}
+        occs = [o for o in (t.get("occurrences") or []) if o.get("timestamp_start")]
+        align_occurrences_to_transcript(occs, transcript)
+        occs.sort(key=lambda o: _parse_ts_seconds(o.get("timestamp_start", "00:00")))
+        occs = occs[:MAX_OCCURRENCES_PER_TOPIC]
+        present = t.get("status") == "PRESENT" and bool(occs)
+        mods = {o.get("modality") for o in occs}
+        modality = "NONE" if not present else (
+            "MULTIMODAL_BOTH" if "MULTIMODAL_BOTH" in mods or {"AUDIO_ONLY", "VISUAL_ONLY"} <= mods else next(iter(mods))
+        )
+        stamps = [f"{o['timestamp_start']} - {o.get('timestamp_end') or o['timestamp_start']}" for o in occs] if present else []
+        matrix.append({
+            "code": code,
+            "name": meta["name"],
+            "status": "PRESENT" if present else "ABSENT",
+            "modality": modality,
+            "visual_evidence": t.get("visual_evidence") or "None observed.",
+            "audio_evidence": t.get("audio_evidence") or "None observed.",
+            "timestamps": stamps,
+            "confidence_score": t.get("confidence", "LOW") if present else "NONE",
+            "reasoning": t.get("reasoning") or "",
+        })
+        if present:
+            total = sum(
+                max(1.0, _parse_ts_seconds(o.get("timestamp_end") or o["timestamp_start"]) - _parse_ts_seconds(o["timestamp_start"]))
+                for o in occs
+            )
+            cues: List[str] = []
+            for o in occs:
+                c = (o.get("matched_cue") or "").strip()
+                if c and c.lower() not in {x.lower() for x in cues}:
+                    cues.append(c)
+            timeline.append({
+                "code": code,
+                "name": meta["name"],
+                "frequency_count": len(occs),
+                "total_duration_seconds": round(total, 1),
+                "modality": modality,
+                "cues_detected": cues,
+                "occurrences": occs,
+            })
+
+    primary, secondary = _rank_topics(timeline)
+
+    if duration_seconds is None and transcript:
+        last = transcript[-1]
+        duration_seconds = float(last.get("start", 0)) + float(last.get("duration", 0))
+    if duration_seconds is None:
+        ends = [_parse_ts_seconds(o.get("timestamp_end") or o["timestamp_start"]) for t in timeline for o in t["occurrences"]]
+        duration_seconds = max(ends) if ends else 0.0
+    d = int(duration_seconds or 0)
+    video_duration = f"{d // 3600:02d}:{(d % 3600) // 60:02d}:{d % 60:02d}"
+
+    checks = raw.get("structural_booleans") or {}
+    return {
+        "content_id": f"YT_{video_id}",
+        "title": title,
+        "youtube_url": f"https://www.youtube.com/watch?v={video_id}",
+        "video_duration": video_duration,
+        "analysis_mode": media_status_msg,
+        "model_used": ANALYSIS_MODEL,
+        "analysis_settings": {"temperature": 0, "seed": ANALYSIS_SEED, "thinking_budget": ANALYSIS_THINKING_BUDGET, "pipeline_version": ANALYSIS_PIPELINE_VERSION},
+        "contextual_search_matrix": matrix,
+        "plane_a_container_and_footprint": {
+            "media_vertical": raw.get("media_vertical", ""),
+            "content_format": "Video_Longform_YouTube",
+            "editorial_type": raw.get("editorial_type", ""),
+            "intervention_intent": raw.get("intervention_intent", ""),
+            "coding_provenance": "SRC_AUTO_NLP",
+        },
+        "plane_b_objective_content_core": {
+            "integration_depth_level": raw.get("integration_depth_level", "D0"),
+            "structural_booleans": {k: bool(checks.get(k)) for k in taxonomy["facets"]["integration_depth"]["structural_booleans"]},
+            "primary_canonical_topic": primary,
+            "secondary_canonical_topics": secondary,
+            "active_topics_count": len(timeline),
+            "topics_appearance_timeline": timeline,
+        },
+        "plane_c_narrative_audience_impact": {
+            "temporal_horizon": raw.get("temporal_horizon", ""),
+            "hero_agency_mode": raw.get("hero_agency_mode", ""),
+            "primary_value_frame": raw.get("primary_value_frame", "F0_None_Neutral"),
+            "lexicon_tier": raw.get("lexicon_tier", ""),
+            "primary_target_audience": raw.get("primary_target_audience", ""),
+            "brainprint_impact_level": raw.get("brainprint_impact_level", ""),
+        },
+    }
+
+
+def analyze_video_with_gemini(
+    video_id: str,
+    title: str,
+    transcript: List[Dict[str, Any]],
+    mode: str = "transcript",
+    media_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Code one video against the taxonomy with Gemini, using repeatable settings (see notes above)."""
     client = genai.Client()
     taxonomy = load_master_taxonomy()
 
-    if not title or title == "YouTube Video":
+    if not media_path and (not title or title == "YouTube Video"):
         title = fetch_youtube_title(video_id)
 
-    formatted_transcript_lines = []
-    for item in transcript:
-        ts_start = format_timestamp(item['start'])
-        ts_end = format_timestamp(item['start'] + item.get('duration', 0.0))
-        formatted_transcript_lines.append(f"[{ts_start} - {ts_end}] {item['text']}")
-    
-    full_transcript_str = "\n".join(formatted_transcript_lines)
+    transcript_str = "\n".join(
+        f"[{format_timestamp(item['start'])} - {format_timestamp(item['start'] + item.get('duration', 0.0))}] {item['text']}"
+        for item in transcript
+    )
 
-    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode)
+    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode, media_path)
+    cached = [p for p in glob.glob(f"/tmp/yt_media_{video_id}.*") if not p.endswith((".part", ".ytdl"))]
+    local_media = media_path or (cached[0] if cached else None)
+    duration_seconds = _probe_duration_seconds(local_media)
 
-    prompt = f"""You are an expert UK Media Content Auditor specializing in climate taxonomy labeling (UCCMST v1.0).
-Analyze the following video content for: "{title}" (YouTube ID: {video_id}).
-Analysis Mode: {media_status_msg}
+    prompt = _build_reliable_prompt(taxonomy, title, transcript_str, media_status_msg)
+    contents = [multimodal_part, prompt] if multimodal_part is not None else [prompt]
+    config = types.GenerateContentConfig(
+        temperature=0.0,
+        seed=ANALYSIS_SEED,
+        response_mime_type="application/json",
+        response_json_schema=_analysis_json_schema(taxonomy),
+        thinking_config=types.ThinkingConfig(thinking_budget=ANALYSIS_THINKING_BUDGET),
+    )
 
-TAXONOMY MASTER DATA (20 CANONICAL TOPICS T01-T20):
-{json.dumps(taxonomy['facets']['thematic_topics'], indent=2)}
-
-TIMESTAMPED SPOKEN TRANSCRIPT:
-{full_transcript_str}
-
-YOUR TASK:
-Perform a comprehensive CONTEXTUAL SEARCH evaluating whether each of the 20 canonical climate taxonomy themes (T01 through T20) has APPEARED or NOT APPEARED in this video (whether in spoken dialogue, on-screen visual charts/slides/text, or B-roll footage).
-
-For EACH of the 20 taxonomy topics (T01 to T20):
-1. Determine `status`: "PRESENT" or "ABSENT".
-2. Identify `modality`: "VISUAL_ONLY", "AUDIO_ONLY", "MULTIMODAL_BOTH", or "NONE".
-3. Provide `visual_evidence`: Any on-screen text, chart, infographic, slide, or visual footage observed.
-4. Provide `audio_evidence`: Spoken dialogue or audio quote.
-5. Provide `timestamps`: Exact start and end timestamps where this theme was contextually present (e.g. "01:15 - 02:30").
-6. Provide `reasoning`: A concise contextual explanation justifying why this theme is PRESENT or ABSENT.
-
-ALSO:
-- For EVERY topic with `status == "PRESENT"`, you MUST ALSO include a full entry in `plane_b_objective_content_core.topics_appearance_timeline` listing `frequency_count`, `total_duration_seconds`, `modality`, `cues_detected`, and every distinct timestamped occurrence in `occurrences` (`timestamp_start`, `timestamp_end`, `modality`, `matched_cue`, `transcript_text`, and `visual_note`).
-- Identify Primary Canonical Topic and Secondary Canonical Topics.
-- Evaluate Integration Depth Level (D-1 to D4).
-- Evaluate Structural Booleans (Reality Check, Causal Attribution, Normalisation, Critique, Companion CTA).
-- Identify Plane C Framing (Value Frame F1-F5, Audience Tier A1-A4).
-
-CRITICAL REQUIREMENT:
-Return ONLY valid JSON matching this exact structure:
-{{
-  "content_id": "YT_{video_id}",
-  "title": "{title}",
-  "youtube_url": "https://www.youtube.com/watch?v={video_id}",
-  "video_duration": "HH:MM:SS",
-  "analysis_mode": "{media_status_msg}",
-  "contextual_search_matrix": [
-    {{
-      "code": "T01",
-      "name": "Energy, Electricity & Renewable Transition",
-      "status": "PRESENT",
-      "modality": "MULTIMODAL_BOTH",
-      "visual_evidence": "On-screen chart at 00:45 showing UK wind and solar generation percentages.",
-      "audio_evidence": "Speaker mentions solar panel power installation and renewable grid transition.",
-      "timestamps": ["00:12 - 00:30", "04:00 - 04:15"],
-      "confidence_score": "HIGH",
-      "reasoning": "Explicitly discussed in dialogue and supported by on-screen wind turbine footage."
-    }},
-    {{
-      "code": "T02",
-      "name": "Buildings, Home Retrofit & Cooking Energy",
-      "status": "PRESENT",
-      "modality": "AUDIO_ONLY",
-      "visual_evidence": "None observed.",
-      "audio_evidence": "Speaker notes installing heat pumps and cavity wall insulation reduces gas bills.",
-      "timestamps": ["00:45 - 00:51"],
-      "confidence_score": "HIGH",
-      "reasoning": "Heat pumps and insulation mentioned verbally as heating solutions."
-    }}
-  ],
-  "plane_a_container_and_footprint": {{
-    "media_vertical": "Unscripted_Screen",
-    "content_format": "Video_Longform_YouTube",
-    "editorial_type": "Explainer_QA",
-    "intervention_intent": "Entertainment_First",
-    "coding_provenance": "SRC_VERIFIED_HYBRID"
-  }},
-  "plane_b_objective_content_core": {{
-    "integration_depth_level": "D2",
-    "structural_booleans": {{
-      "passes_climate_reality_check": true,
-      "explicit_causal_attribution": true,
-      "avoids_unsustainable_normalisation": true,
-      "critiques_unsustainable_behaviour": false,
-      "has_companion_cta_or_multiplatform_hook": true
-    }},
-    "primary_canonical_topic": "T01",
-    "secondary_canonical_topics": ["T02", "T03"],
-    "active_topics_count": 2,
-    "topics_appearance_timeline": [
-      {{
-        "code": "T01",
-        "name": "Energy, Electricity & Renewable Transition",
-        "frequency_count": 2,
-        "total_duration_seconds": 18.0,
-        "cues_detected": ["solar panel", "renewable electricity"],
-        "occurrences": [
-          {{
-            "timestamp_start": "00:12",
-            "timestamp_end": "00:30",
-            "modality": "MULTIMODAL_BOTH",
-            "transcript_text": "Today we cover renewable electricity and solar panel power installation.",
-            "visual_note": "Wide shot of rooftop solar array and UK grid generation chart.",
-            "matched_cue": "solar panel"
-          }}
-        ]
-      }}
-    ]
-  }},
-  "plane_c_narrative_audience_impact": {{
-    "temporal_horizon": "H1_Present_Justice_Accountability",
-    "hero_agency_mode": "M2_Evolutionary_Insider",
-    "primary_value_frame": "F1_Love_Protection_Place",
-    "lexicon_tier": "Green_Empowering",
-    "primary_target_audience": "A2_Mainstream_Pragmatic",
-    "brainprint_impact_level": "L2_Individual_Behaviours"
-  }}
-}}
-"""
-
-    contents = [prompt]
-    if multimodal_part is not None:
-        contents = [multimodal_part, prompt]
-
-    models_to_try = ['gemini-2.5-flash', 'gemini-2.0-flash']
-    last_error = None
-
-    for target_model in models_to_try:
+    def one_run(run_no: int) -> Dict[str, Any]:
+        last_error: Optional[Exception] = None
         for attempt in range(3):
             try:
-                print(f"[2/3] Calling Gemini API ({target_model}) in {mode.upper()} mode (Attempt {attempt+1})...")
-                response = client.models.generate_content(
-                    model=target_model,
-                    contents=contents,
-                    config={
-                        'response_mime_type': 'application/json'
-                    }
-                )
-                result_json = json.loads(response.text)
-                return _normalize_result_payload(result_json, taxonomy)
+                print(f"[2/3] Calling Gemini API ({ANALYSIS_MODEL}) in {mode.upper()} mode (run {run_no}, attempt {attempt + 1})...", flush=True)
+                response = client.models.generate_content(model=ANALYSIS_MODEL, contents=contents, config=config)
+                raw = json.loads(response.text)
+                return _structured_to_result(raw, taxonomy, video_id, title, media_status_msg, transcript, duration_seconds)
             except Exception as e:
-                print(f"Attempt {attempt+1} with model {target_model} failed: {e}")
+                msg = str(e)
+                print(f"Run {run_no} attempt {attempt + 1} with {ANALYSIS_MODEL} failed: {msg[:200]}", flush=True)
                 last_error = e
-                time.sleep(2 * (attempt + 1))
-    
-    print(f"All model attempts failed. Last error: {last_error}")
-    raise last_error
+                if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    m = re.search(r"retry in ([0-9.]+)s", msg)
+                    wait = min(65.0, float(m.group(1)) + 2) if m else 35.0
+                    print(f"Rate limit reached; waiting {wait:.0f}s as Gemini asks...", flush=True)
+                    time.sleep(wait)
+                else:
+                    time.sleep(3 * (attempt + 1))
+        raise RuntimeError(f"Gemini analysis failed after 3 attempts: {last_error}")
+
+    if ANALYSIS_VOTES == 1:
+        return one_run(1)
+
+    results, errors = [], []
+    for i in range(ANALYSIS_VOTES):  # sequential, so the free-tier tokens-per-minute limit isn't exceeded
+        try:
+            results.append(one_run(i + 1))
+        except Exception as e:
+            errors.append(e)
+    if not results:
+        raise errors[0]
+    if len(results) == 1:
+        print(f"Only 1 of {ANALYSIS_VOTES} runs succeeded; using it without a vote.", flush=True)
+        return results[0]
+    combined = _consensus_result(results)
+    print(f"Combined {len(results)} runs by majority vote (unanimous: {combined['consensus']['unanimous']}).", flush=True)
+    return combined
 
 
 def build_hitl_dimensions_spec(taxonomy: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -879,21 +1285,27 @@ def _normalize_hitl_payload(
             "all_options": spec["options"],
         })
 
-    # Normalize timestamped scene segments (each scene also has Top-3 topic candidates)
+    # Normalize timestamped scene segments (each timeframe has Top-3 UCCMST topic candidates + full evidence)
     topic_options = spec_list[0]["options"]
     normalized_scenes: List[Dict[str, Any]] = []
-    for idx, sc in enumerate((raw_json.get("scene_segments") or [])[:8]):
+    for idx, sc in enumerate((raw_json.get("scene_segments") or [])[:25]):
         sc_cands, sc_margin, sc_attn = _normalize_hitl_candidates_list(
             sc.get("candidates") or [],
             topic_options,
             token_code_probs,
         )
+        top_cand = sc_cands[0] if sc_cands else {}
         normalized_scenes.append({
-            "scene_id": f"scene_{idx + 1}",
+            "scene_id": str(sc.get("scene_id") or f"tf_{idx + 1}"),
             "timestamp_start": str(sc.get("timestamp_start") or "00:00").strip(),
             "timestamp_end": str(sc.get("timestamp_end") or sc.get("timestamp_start") or "00:10").strip(),
-            "scene_summary": str(sc.get("scene_summary") or "Video segment").strip(),
+            "scene_summary": str(sc.get("scene_summary") or top_cand.get("rationale") or "Analyzed timeframe").strip(),
             "modality": str(sc.get("modality") or "MULTIMODAL_BOTH").strip(),
+            "matched_cue": str(sc.get("matched_cue") or "").strip(),
+            "transcript_text": str(sc.get("transcript_text") or top_cand.get("audio_cue") or "").strip(),
+            "visual_note": str(sc.get("visual_note") or top_cand.get("visual_cue") or "").strip(),
+            "segment_depth": str(sc.get("segment_depth") or ("D0" if top_cand.get("code") == "NONE_D0" else "D2")).strip(),
+            "value_frame": str(sc.get("value_frame") or "F0_None_Neutral").strip(),
             "candidates": sc_cands,
             "recommended_code": sc_cands[0]["code"],
             "margin_pct": round(sc_margin * 100.0, 1),
@@ -921,6 +1333,7 @@ def generate_hitl_candidates_with_gemini(
     title: str,
     transcript: List[Dict[str, Any]],
     mode: str = "multimodal",
+    media_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Run Gemini VLM to generate Top-3 ranked candidate labels + calibrated probabilities
@@ -930,7 +1343,7 @@ def generate_hitl_candidates_with_gemini(
     taxonomy = load_master_taxonomy()
     spec_list = build_hitl_dimensions_spec(taxonomy)
 
-    if not title or title == "YouTube Video":
+    if not media_path and (not title or title == "YouTube Video"):
         title = fetch_youtube_title(video_id)
 
     formatted_transcript_lines = []
@@ -940,7 +1353,7 @@ def generate_hitl_candidates_with_gemini(
         formatted_transcript_lines.append(f"[{ts_start} - {ts_end}] {item['text']}")
     full_transcript_str = "\n".join(formatted_transcript_lines)
 
-    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode)
+    multimodal_part, media_status_msg = _prepare_multimodal_part(client, video_id, mode, media_path)
 
     compact_specs_for_prompt = [
         {
@@ -975,7 +1388,18 @@ YOUR TASK FOR HUMAN-IN-THE-LOOP DATA LABELING:
    - Estimate a well-calibrated posterior `probability` between 0.01 and 0.99 for each candidate such that `p1 >= p2 >= p3` and `p1 + p2 + p3 <= 1.0` (do NOT lazily output the same numbers for every dimension; reflect genuine visual/audio certainty vs ambiguity!).
    - Provide a concise `rationale` explaining why a human annotator might pick this candidate, plus `visual_cue`, `audio_cue`, and `timestamps` (e.g. ["00:15 - 00:32"]) where observed.
    - Note: If the video has zero climate/nature content (e.g., pure music video or unrelated entertainment), rank `NONE_D0` / `D0` / `None / Non-Climate Content` #1 with high probability (e.g. 0.90) and list the 2 closest runner-up taxonomy codes with small residual probabilities (e.g. 0.06, 0.03) explaining any faint visual/lyrical overlap.
-3. Also segment up to 5 key timestamped moments (`scene_segments`) in the video where climate/sustainability cues (or notable visual/narrative moments if D0) appear, giving each scene its own Top-3 topic `candidates` (from `primary_topic` allowed_codes) with probabilities so the human reviewer can verify scene-level labels too.
+3. PRIMARY FOCUS — TIMEFRAME-BY-TIMEFRAME UCCMST ANALYSIS (`scene_segments`):
+   - Break down EVERY distinct timestamped moment (`scene_segments`, up to 20 timeframes) in the video where any climate/sustainability cue appears visually or verbally (or, if D0 non-climate, segment 3–5 representative scenes from the video explaining why they are `NONE_D0`).
+   - For EACH timeframe in `scene_segments`, provide:
+     * `timestamp_start` ("MM:SS") and `timestamp_end` ("MM:SS")
+     * `modality`: "MULTIMODAL_BOTH", "VISUAL_ONLY", "AUDIO_ONLY", or "NONE"
+     * `segment_depth`: "D4", "D3", "D2", "D1", "D0", or "D-1"
+     * `value_frame`: one of "F1_Love_Protection_Place", "F2_Health_Wellbeing", "F3_Money_Thrift_Fairness", "F4_Power_Autonomy_Security", "F5_Joy_Craft_Passion", or "F0_None_Neutral"
+     * `matched_cue`: exact keyword or visual prop observed in this timeframe
+     * `transcript_text`: exact spoken dialogue quote in this timeframe
+     * `visual_note`: exact on-screen visual frame description in this timeframe
+     * `scene_summary`: concise 1-sentence contextual explanation for this timeframe
+     * `candidates`: Top-3 UCCMST Canonical Topic candidates (`T01`–`T20` or `NONE_D0`) with calibrated probabilities (`p1 >= p2 >= p3`, sum <= 1.0) and `rationale` so the human annotator can verify or switch the topic for this exact timeframe!
 4. Provide `structural_booleans` (5 boolean checks) and a brief `vlm_executive_summary` for the human reviewer.
 
 RETURN ONLY VALID JSON MATCHING THIS STRUCTURE:
@@ -1078,6 +1502,8 @@ RETURN ONLY VALID JSON MATCHING THIS STRUCTURE:
                         raise lp_err
 
                 raw_json = json.loads(response.text)
+                if isinstance(raw_json, dict) and isinstance(raw_json.get("scene_segments"), list):
+                    align_occurrences_to_transcript(raw_json["scene_segments"], transcript)
                 raw_json["vlm_model"] = target_model
                 avg_token_prob, token_code_probs = _extract_token_confidences(response)
                 return _normalize_hitl_payload(raw_json, spec_list, avg_token_prob, token_code_probs)
@@ -1112,6 +1538,8 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
 
     video_id = str(submission.get("video_id") or "").strip()
     content_id = submission.get("content_id") or f"YT_{video_id}"
+    is_upload = str(content_id).startswith("UPLOAD_")
+    source_url = submission.get("youtube_url") or ("" if is_upload else f"https://www.youtube.com/watch?v={video_id}")
     record_id = submission.get("record_id") or f"HITL_{video_id}_{uuid.uuid4().hex[:6]}"
 
     decisions: Dict[str, Any] = submission.get("decisions") or {}
@@ -1124,27 +1552,166 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
         "has_companion_cta_or_multiplatform_hook": False,
     }
 
-    total_dims = len(decisions)
-    agreed_top1 = sum(1 for d in decisions.values() if d.get("selected_rank") == 1)
-    agreement_pct = round((agreed_top1 / total_dims) * 100.0, 1) if total_dims > 0 else 100.0
+    # Compute agreement across active timeframe decisions if provided, else dimension decisions
+    active_tf = [s for s in scene_decisions if s.get("status", "confirmed") != "rejected"]
+    if scene_decisions:
+        total_dims = len(scene_decisions)
+        agreed_top1 = sum(
+            1 for s in scene_decisions
+            if s.get("status", "confirmed") != "rejected"
+            and (s.get("selected_rank") == 1 or s.get("selected_code") == s.get("vlm_top1_code"))
+        )
+        agreement_pct = round((agreed_top1 / total_dims) * 100.0, 1) if total_dims > 0 else 100.0
+    else:
+        total_dims = len(decisions)
+        agreed_top1 = sum(1 for d in decisions.values() if d.get("selected_rank") == 1)
+        agreement_pct = round((agreed_top1 / total_dims) * 100.0, 1) if total_dims > 0 else 100.0
 
     def chosen_code(dim_key: str, default_val: str) -> str:
+        if dim_key in submission and submission.get(dim_key):
+            return str(submission.get(dim_key))
         return str((decisions.get(dim_key) or {}).get("selected_code") or default_val)
 
-    p_topic = chosen_code("primary_topic", "NONE_D0")
-    s_topic = chosen_code("secondary_topic", "NONE")
-    topic_codes = [c for c in [p_topic, s_topic] if c.startswith("T") and len(c) == 3]
-    # Deduplicate while preserving order
-    topic_codes = list(dict.fromkeys(topic_codes))
+    # Roll up topics from confirmed timeframes if available
+    taxonomy = load_master_taxonomy()
+    topic_name_map = {t["code"]: t["name"] for t in taxonomy.get("facets", {}).get("thematic_topics", [])}
+    bafta_map = {t["code"]: t.get("crosswalk", {}).get("bafta_cap_14", "Other") for t in taxonomy.get("facets", {}).get("thematic_topics", [])}
 
-    depth_code = chosen_code("integration_depth", "D0")
+    grouped_by_topic: Dict[str, List[Dict[str, Any]]] = {}
+    for tf in active_tf:
+        t_code = str(tf.get("selected_code") or "").strip()
+        if t_code in topic_name_map:
+            grouped_by_topic.setdefault(t_code, []).append(tf)
+
+    if grouped_by_topic:
+        sorted_codes = sorted(grouped_by_topic.keys(), key=lambda c: len(grouped_by_topic[c]), reverse=True)
+        p_topic = sorted_codes[0]
+        s_topics_list = sorted_codes[1:]
+        topic_codes = sorted_codes
+    else:
+        p_topic = chosen_code("primary_topic", "NONE_D0")
+        s_topic = chosen_code("secondary_topic", "NONE")
+        topic_codes = list(dict.fromkeys([c for c in [p_topic, s_topic] if c in topic_name_map]))
+        s_topics_list = topic_codes[1:]
+
+    depth_code = chosen_code("integration_depth", "D2" if topic_codes else "D0")
     vertical_code = chosen_code("media_vertical", "Unscripted_Screen")
     editorial_code = chosen_code("editorial_type", "Explainer_QA")
     intent_code = "Education_Campaign_First" if depth_code in ("D3", "D4") else "Entertainment_First"
-    v_frame = chosen_code("value_frame", "F1_Love_Protection_Place")
+    v_frame = chosen_code("value_frame", "F1_Love_Protection_Place" if topic_codes else "F0_None_Neutral")
     aud_tier = chosen_code("target_audience", "A2_Mainstream_Pragmatic")
     tone_code = chosen_code("tone_balance", "Matter_Of_Fact_Normalised")
     bp_code = chosen_code("brainprint_level", "L2_Individual_Behaviours")
+    bafta_val = bafta_map.get(p_topic, chosen_code("bafta_cap_category", "None / Non-Climate Content"))
+
+    # Build full normalized dashboard result from human-verified timeframes so Overview syncs 100%
+    timeline_entries: List[Dict[str, Any]] = []
+    matrix_seed: List[Dict[str, Any]] = []
+    for code, name in topic_name_map.items():
+        tfs = grouped_by_topic.get(code, [])
+        if tfs:
+            occs = []
+            cues_seen: List[str] = []
+            dur_total = 0.0
+            mods_seen = set()
+            vis_notes = []
+            aud_notes = []
+            for tf in tfs:
+                s_ts = str(tf.get("timestamp_start") or "00:00").strip()
+                e_ts = str(tf.get("timestamp_end") or s_ts).strip()
+                dur_total += max(4.0, _parse_ts_seconds(e_ts) - _parse_ts_seconds(s_ts))
+                mod_val = str(tf.get("modality") or "MULTIMODAL_BOTH").strip()
+                mods_seen.add(mod_val)
+                cue_val = str(tf.get("matched_cue") or name).strip()
+                if cue_val and cue_val not in cues_seen:
+                    cues_seen.append(cue_val)
+                tr_txt = str(tf.get("transcript_text") or "").strip()
+                vis_txt = str(tf.get("visual_note") or "").strip()
+                if vis_txt:
+                    vis_notes.append(vis_txt)
+                if tr_txt:
+                    aud_notes.append(tr_txt)
+                occs.append({
+                    "timestamp_start": s_ts,
+                    "timestamp_end": e_ts,
+                    "modality": mod_val,
+                    "matched_cue": cue_val,
+                    "transcript_text": tr_txt,
+                    "visual_note": vis_txt,
+                })
+            overall_mod = "MULTIMODAL_BOTH" if len(mods_seen) > 1 or "MULTIMODAL_BOTH" in mods_seen else next(iter(mods_seen))
+            timeline_entries.append({
+                "code": code,
+                "name": name,
+                "modality": overall_mod,
+                "frequency_count": len(occs),
+                "total_duration_seconds": round(dur_total, 1),
+                "cues_detected": cues_seen,
+                "occurrences": occs,
+            })
+            matrix_seed.append({
+                "code": code,
+                "name": name,
+                "status": "PRESENT",
+                "modality": overall_mod,
+                "visual_evidence": " | ".join(vis_notes[:2]) if vis_notes else "Human-verified in timeframe review.",
+                "audio_evidence": " | ".join(aud_notes[:2]) if aud_notes else "Human-verified in timeframe review.",
+                "timestamps": [f"{o['timestamp_start']} - {o['timestamp_end']}" for o in occs],
+                "confidence_score": "HUMAN_VERIFIED",
+                "reasoning": f"Human-in-the-loop verified across {len(occs)} timeframe(s) by {submission.get('annotator_name') or 'Reviewer'}.",
+            })
+        else:
+            matrix_seed.append({
+                "code": code,
+                "name": name,
+                "status": "ABSENT",
+                "modality": "NONE",
+                "visual_evidence": "None observed.",
+                "audio_evidence": "None observed.",
+                "timestamps": [],
+                "confidence_score": "HUMAN_VERIFIED",
+                "reasoning": "Confirmed absent during Human-in-the-Loop timeframe review.",
+            })
+
+    verified_dashboard_result = _normalize_result_payload({
+        "content_id": content_id,
+        "title": submission.get("title") or f"YouTube ({video_id})",
+        "youtube_url": source_url,
+        "source": "upload" if is_upload else "youtube",
+        "media_url": submission.get("media_url") or "",
+        "video_duration": submission.get("video_duration") or "00:04:00",
+        "analysis_mode": f"HITL Human-Verified ({submission.get('annotator_name') or 'Auditor'})",
+        "contextual_search_matrix": matrix_seed,
+        "plane_a_container_and_footprint": {
+            "media_vertical": vertical_code,
+            "content_format": "Video_Longform_YouTube",
+            "editorial_type": editorial_code,
+            "intervention_intent": intent_code,
+            "coding_provenance": "SRC_VERIFIED_HYBRID",
+        },
+        "plane_b_objective_content_core": {
+            "integration_depth_level": depth_code,
+            "structural_booleans": {
+                "passes_climate_reality_check": bool(structural_checks.get("passes_climate_reality_check", False)),
+                "explicit_causal_attribution": bool(structural_checks.get("explicit_causal_attribution", False)),
+                "avoids_unsustainable_normalisation": bool(structural_checks.get("avoids_unsustainable_normalisation", True)),
+                "critiques_unsustainable_behaviour": bool(structural_checks.get("critiques_unsustainable_behaviour", False)),
+                "has_companion_cta_or_multiplatform_hook": bool(structural_checks.get("has_companion_cta_or_multiplatform_hook", False)),
+            },
+            "primary_canonical_topic": p_topic if p_topic in topic_name_map else "None_Found",
+            "secondary_canonical_topics": s_topics_list,
+            "active_topics_count": len(topic_codes),
+            "topics_appearance_timeline": timeline_entries,
+        },
+        "plane_c_narrative_audience_impact": {
+            "temporal_horizon": submission.get("temporal_horizon") or "H1_Present_Justice_Accountability",
+            "hero_agency_mode": submission.get("hero_agency_mode") or "M2_Evolutionary_Insider",
+            "primary_value_frame": v_frame,
+            "lexicon_tier": submission.get("lexicon_tier") or "Green_Empowering",
+            "primary_target_audience": aud_tier,
+            "brainprint_impact_level": bp_code,
+        },
+    }, taxonomy)
 
     uccmst_schema_record = {
         "content_id": content_id,
@@ -1167,7 +1734,7 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
                 "has_companion_cta_or_multiplatform_hook": bool(structural_checks.get("has_companion_cta_or_multiplatform_hook", False)),
             },
             "thematic_topic_codes": topic_codes,
-            "bafta_cap_14_category": chosen_code("bafta_cap_category", "None / Non-Climate Content"),
+            "bafta_cap_14_category": bafta_val,
         },
         "plane_c_strategy_and_impact": {
             "value_frames": [v_frame] if v_frame != "F0_None_Neutral" else [],
@@ -1183,7 +1750,7 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
         "video_id": video_id,
         "content_id": content_id,
         "title": submission.get("title") or f"YouTube ({video_id})",
-        "youtube_url": submission.get("youtube_url") or f"https://www.youtube.com/watch?v={video_id}",
+        "youtube_url": source_url,
         "vlm_model": submission.get("vlm_model") or "gemini-2.5-flash",
         "analysis_mode": submission.get("analysis_mode") or "Full Multimodal VLM",
         "annotator_name": str(submission.get("annotator_name") or "Human Reviewer").strip() or "Human Reviewer",
@@ -1194,6 +1761,7 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
         "decisions": decisions,
         "scene_decisions": scene_decisions,
         "uccmst_verified_record": uccmst_schema_record,
+        "verified_dashboard_result": verified_dashboard_result,
     }
 
     # Update existing record if editing same record_id, else prepend newest first
@@ -1208,6 +1776,9 @@ def save_hitl_record(submission: Dict[str, Any]) -> Dict[str, Any]:
 
     with open(HITL_DATASET_PATH, "w", encoding="utf-8") as f:
         json.dump(records, f, indent=2, ensure_ascii=False)
+
+    if submission.get("sync_to_dashboard", True):
+        save_to_analysis_history(verified_dashboard_result)
 
     return stored_entry
 
@@ -1229,8 +1800,14 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
     mode_str = data.get("analysis_mode", "Transcript Search")
     core = data.get("plane_b_objective_content_core", {})
     depth = core.get("integration_depth_level", "D0")
+    bools = core.get("structural_booleans", {})
     topics_detail = core.get("topics_appearance_timeline", [])
     matrix = data.get("contextual_search_matrix", [])
+
+    present_count = sum(1 for m in matrix if m.get("status") == "PRESENT") or len(topics_detail)
+    total_airtime = round(sum(float(t.get("total_duration_seconds", 0.0) or 0.0) for t in topics_detail), 1)
+    passed_checks = sum(1 for v in bools.values() if bool(v))
+    reality_pct = round((passed_checks / 5.0) * 100) if bools else 0
 
     freq_rows_html = ""
     timeline_cards_html = ""
@@ -1242,9 +1819,9 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
         cues = ", ".join(topic.get("cues_detected", [])) or "-"
         freq_rows_html += f"""
         <tr>
-            <td><strong style="color: #4ade80;">{code}</strong></td>
+            <td><strong style="color: #1a8cff;">{code}</strong></td>
             <td><strong>{name}</strong></td>
-            <td><span class="badge" style="background:#22c55e; color:#0f172a;">{freq} times</span></td>
+            <td><span class="badge badge-green">{freq} times</span></td>
             <td>{duration}s</td>
             <td><code>{cues}</code></td>
         </tr>
@@ -1261,11 +1838,11 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
             <div class="timeline-card">
                 <div class="ts-header">
                     <span class="topic-tag">{code} — {name}</span>
-                    <a href="{yt_time_url}" target="_blank" class="ts-link">⏱️ {start_ts} - {end_ts} ↗</a>
+                    <a href="{yt_time_url}" target="_blank" class="ts-link">▶ {start_ts} - {end_ts} ↗</a>
                 </div>
                 <div>
-                    <mark>{cue}</mark>: <em>"{text_snippet}"</em>
-                    {f'<div style="color:#93c5fd; margin-top:4px;">👁️ {vis_note}</div>' if vis_note else ''}
+                    <mark>{cue}</mark> <em>"{text_snippet}"</em>
+                    {f'<div style="color:#475569; margin-top:5px;">👁️ <strong>Visual:</strong> {vis_note}</div>' if vis_note else ''}
                 </div>
             </div>
             """
@@ -1282,21 +1859,21 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
         ts_links = []
         for ts in item.get("timestamps", []):
             sec = int(_parse_ts_seconds(str(ts).split(" - ")[0]))
-            ts_links.append(f'<a href="{url}&t={sec}s" target="_blank" class="ts-link">⏱️ {ts} ↗</a>')
-        timestamps_html = "<br>".join(ts_links) if ts_links else "<code>N/A</code>"
+            ts_links.append(f'<a href="{url}&t={sec}s" target="_blank" class="ts-link">▶ {ts} ↗</a>')
+        timestamps_html = "<br>".join(ts_links) if ts_links else "<code>—</code>"
 
-        status_badge = '<span class="badge" style="background:#22c55e; color:#0f172a;">PRESENT</span>' if status == "PRESENT" else '<span class="badge" style="background:#475569; color:#cbd5e1;">ABSENT</span>'
-        mod_badge = f'<span class="badge" style="background:#38bdf8; color:#0f172a;">{modality}</span>'
+        status_badge = '<span class="badge badge-green">PRESENT</span>' if status == "PRESENT" else '<span class="badge badge-muted">ABSENT</span>'
+        mod_badge = f'<span class="badge badge-blue">{modality}</span>' if status == "PRESENT" else '<span class="badge badge-muted">NONE</span>'
 
         matrix_rows_html += f"""
-        <tr style="{ 'background: #1e293b;' if status == 'PRESENT' else 'opacity: 0.6;' }">
-            <td><strong style="color: #4ade80;">{code}</strong></td>
+        <tr style="{ '' if status == 'PRESENT' else 'opacity: 0.62;' }">
+            <td><strong style="color: #1a8cff;">{code}</strong></td>
             <td><strong>{name}</strong></td>
             <td>{status_badge}</td>
             <td>{mod_badge}</td>
             <td><small>👁️ {visual}<br>🎙️ {audio}</small></td>
             <td>{timestamps_html}</td>
-            <td><small>{reason}</small></td>
+            <td><small style="color:#475569;">{reason}</small></td>
         </tr>
         """
 
@@ -1304,75 +1881,98 @@ def generate_html_report(data: Dict[str, Any], output_path: str):
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Gemini Multimodal Contextual Search - {title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UCCMST Climate Video Report — {title}</title>
     <style>
-        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }}
-        .container {{ max-width: 1100px; margin: 0 auto; }}
-        h1 {{ color: #4ade80; margin-bottom: 8px; }}
-        .meta-bar {{ background: #1e293b; padding: 16px; border-radius: 8px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }}
-        .badge {{ padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 0.85rem; display: inline-block; }}
-        table {{ width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #1e293b; border-radius: 8px; overflow: hidden; }}
-        th, td {{ padding: 12px 14px; text-align: left; border-bottom: 1px solid #334155; vertical-align: top; }}
-        th {{ background: #0f172a; color: #94a3b8; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; }}
-        .timeline-card {{ background: #1e293b; border-left: 4px solid #4ade80; padding: 14px 18px; margin-bottom: 12px; border-radius: 0 8px 8px 0; border: 1px solid #334155; }}
-        .ts-header {{ display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9rem; }}
-        .topic-tag {{ font-weight: bold; color: #38bdf8; }}
-        .ts-link {{ color: #4ade80; text-decoration: none; font-weight: bold; }}
+        body {{ font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f3f6fa; color: #1e293b; margin: 0; padding: 28px; }}
+        .container {{ max-width: 1180px; margin: 0 auto; }}
+        .top-card {{ background: #ffffff; padding: 22px 26px; border-radius: 14px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; border: 1px solid #e6ecf5; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.045); }}
+        .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 22px; }}
+        .kpi-card {{ background: #ffffff; border: 1px solid #e6ecf5; border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04); }}
+        .kpi-label {{ font-size: 0.76rem; color: #8494a9; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }}
+        .kpi-val {{ font-size: 1.75rem; font-weight: 700; color: #1e293b; }}
+        .kpi-val.green {{ color: #00c48c; }}
+        .kpi-val.blue {{ color: #1a8cff; }}
+        .section-card {{ background: #ffffff; border: 1px solid #e6ecf5; border-radius: 14px; padding: 22px 24px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04); }}
+        h1 {{ font-size: 1.35rem; color: #1e293b; margin: 0 0 4px 0; }}
+        h2 {{ font-size: 1.02rem; color: #1e293b; margin: 0 0 14px 0; }}
+        .badge {{ padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.74rem; display: inline-block; }}
+        .badge-green {{ background: #e5f9f3; color: #009e70; }}
+        .badge-blue {{ background: #e8f3ff; color: #1a8cff; }}
+        .badge-muted {{ background: #eef2f7; color: #8494a9; }}
+        table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
+        th, td {{ padding: 12px 14px; text-align: left; border-bottom: 1px solid #e6ecf5; vertical-align: top; }}
+        th {{ background: #f8fafd; color: #8494a9; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; }}
+        .timeline-card {{ background: #f8fafd; border-left: 4px solid #00c48c; padding: 14px 18px; margin-bottom: 10px; border-radius: 10px; border-top: 1px solid #e6ecf5; border-right: 1px solid #e6ecf5; border-bottom: 1px solid #e6ecf5; }}
+        .ts-header {{ display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.88rem; }}
+        .topic-tag {{ font-weight: 700; color: #1a8cff; }}
+        .ts-link {{ color: #1a8cff; text-decoration: none; font-weight: 600; }}
         .ts-link:hover {{ text-decoration: underline; }}
-        mark {{ background: #facc15; color: #0f172a; padding: 2px 6px; border-radius: 4px; font-weight: bold; }}
-        code {{ background: #0f172a; padding: 2px 6px; border-radius: 4px; color: #cbd5e1; font-family: monospace; }}
+        mark {{ background: #e5f9f3; color: #009e70; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.76rem; }}
+        code {{ background: #f1f5f9; padding: 2px 6px; border-radius: 6px; color: #475569; font-family: monospace; font-size: 0.8rem; }}
+        .btn-yt {{ background: #1a8cff; color: #ffffff; padding: 10px 18px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 0.86rem; }}
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>✨ Gemini AI Multimodal Climate Video Report</h1>
-        <div class="meta-bar">
+        <div class="top-card">
             <div>
-                <h3 style="margin: 0; color: #ffffff;">{title}</h3>
-                <small style="color: #94a3b8;">YouTube ID: <code>{video_id}</code> | Mode: <strong>{mode_str}</strong> | Depth: <span class="badge" style="background:#38bdf8; color:#0f172a;">{depth}</span></small>
+                <h1>{title}</h1>
+                <small style="color: #8494a9;">YouTube ID: <code>{video_id}</code> • Mode: <strong>{mode_str}</strong></small>
             </div>
+            <a href="{url}" target="_blank" class="btn-yt">▶ Watch on YouTube ↗</a>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Integration Depth</div><div class="kpi-val blue">{depth}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Active Canonical Topics</div><div class="kpi-val">{present_count} / 20</div></div>
+            <div class="kpi-card"><div class="kpi-label">Detected Climate Airtime</div><div class="kpi-val green">+{total_airtime}s</div></div>
+            <div class="kpi-card"><div class="kpi-label">Climate Reality Score</div><div class="kpi-val green">{reality_pct}%</div></div>
+        </div>
+
+        <div class="section-card">
+            <h2>Detected Topics &amp; Airtime</h2>
+            <table>
+                <thead>
+                    <tr><th>Code</th><th>Topic Name</th><th>Appearances</th><th>Airtime</th><th>Matched Cues</th></tr>
+                </thead>
+                <tbody>
+                    {freq_rows_html if freq_rows_html else "<tr><td colspan='5' style='color:#8494a9;'>No climate topics detected (D0 — Climate Silencing).</td></tr>"}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section-card">
+            <h2>Timestamped Scene Evidence</h2>
             <div>
-                <a href="{url}" target="_blank" style="background: #ef4444; color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: bold;">▶️ Watch Video</a>
+                {timeline_cards_html if timeline_cards_html else "<p style='color:#8494a9; margin:0;'>No timestamped climate occurrences found.</p>"}
             </div>
         </div>
 
-        <h2>📊 Topics Detected & Frequency</h2>
-        <table>
-            <thead>
-                <tr><th>Code</th><th>Topic Name</th><th>Appearances</th><th>Airtime</th><th>Matched Cues</th></tr>
-            </thead>
-            <tbody>
-                {freq_rows_html if freq_rows_html else "<tr><td colspan='5'>No climate topics detected.</td></tr>"}
-            </tbody>
-        </table>
-
-        <h2>⏱️ Timestamped Appearances (Where Topics Appeared)</h2>
-        <div>
-            {timeline_cards_html if timeline_cards_html else "<p>No timestamped occurrences found.</p>"}
+        <div class="section-card">
+            <h2>Full 20-Topic Contextual Search Matrix (T01–T20)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Canonical Topic</th>
+                        <th>Status</th>
+                        <th>Modality</th>
+                        <th>Visual &amp; Audio Evidence</th>
+                        <th>Timestamps</th>
+                        <th>Contextual Reasoning</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {matrix_rows_html}
+                </tbody>
+            </table>
         </div>
-
-        <h2>🔍 Contextual Theme Search Matrix (20 Canonical Topics T01-T20)</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Code</th>
-                    <th>Canonical Topic</th>
-                    <th>Status</th>
-                    <th>Modality</th>
-                    <th>Visual & Audio Evidence</th>
-                    <th>Timestamps</th>
-                    <th>Contextual Reasoning</th>
-                </tr>
-            </thead>
-            <tbody>
-                {matrix_rows_html}
-            </tbody>
-        </table>
     </div>
 </body>
 </html>
 """
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(html_content)
     print(f"[3/3] Generated Multimodal Contextual Search Report at: {output_path}")
 

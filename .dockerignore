@@ -1,0 +1,8 @@
+.env
+.git
+scratch/
+__pycache__/
+uploads/
+yt_downloads/
+*.mp4
+*.webm

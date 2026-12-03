@@ -91,11 +91,13 @@ python3 app.py
 
 Then open your browser to:
 - **Multimodal YouTube Climate Search UI:** [http://127.0.0.1:8088](http://127.0.0.1:8088)
+- **VLM + Human-in-the-Loop (HITL) Data Labeling Studio (Separate Tab):** [http://127.0.0.1:8088/labeling](http://127.0.0.1:8088/labeling)
 - **Interactive Taxonomy Explorer:** [http://127.0.0.1:8088/taxonomy](http://127.0.0.1:8088/taxonomy)
 
-### Search Modes in the Web UI
+### Search & HITL Labeling Modes in the Web UI
 - **Full Multimodal Search (Default, ~15–30s):** Downloads lightweight video + audio via `yt-dlp` (or falls back to Gemini's direct YouTube video URI for large videos) and inspects visual frames, charts, slides, on-screen text, and spoken audio simultaneously.
 - **Transcript Contextual Search (~3s):** Rapid contextual search over timestamped captions only.
+- **VLM + Human-in-the-Loop Data Labeling (`/labeling`):** Gemini VLM generates **Top-3 candidate labels + calibrated probabilities** across 10 UCCMST & BAFTA albert CAP dimensions (plus timestamped video scenes), allowing a human reviewer to select the most accurate candidate and save `SRC_VERIFIED_HYBRID` ground-truth records (exportable as JSON or CSV).
 
 ---
 
